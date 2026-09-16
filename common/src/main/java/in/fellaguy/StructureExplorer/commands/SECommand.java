@@ -634,7 +634,7 @@ public class SECommand {
         ChunkPos chunkPos = ChunkPos.containing(player.blockPosition());
         java.util.List<StructureStart> starts = player.level()
             .structureManager()
-            .startsForStructure(chunkPos, s -> true);
+            .startsForStructure(chunkPos.x(), chunkPos.z(), s -> true);
 
         boolean found = false;
         for (StructureStart start : starts) {

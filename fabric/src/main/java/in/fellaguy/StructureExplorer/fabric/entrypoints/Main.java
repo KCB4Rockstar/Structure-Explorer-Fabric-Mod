@@ -99,7 +99,7 @@ public class Main implements ModInitializer {
 
                 List<StructureStart> starts = player.level()
                     .structureManager()
-                    .startsForStructure(currentChunk, s -> true);
+                    .startsForStructure(currentChunk.x(), currentChunk.z(), s -> true);
 
                 for (StructureStart start : starts) {
                     Identifier key = structureRegistry.getKey(start.getStructure());

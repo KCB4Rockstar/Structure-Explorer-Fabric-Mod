@@ -4,7 +4,7 @@ plugins {
     id 'me.modmuss50.mod-publish-plugin' version '0.8.4' apply false
     id 'net.neoforged.moddev' version '2.0.141' apply false
     id 'net.fabricmc.fabric-loom-companion' version '1.14.4' apply false
-    id 'net.fabricmc.fabric-loom' version '1.15-SNAPSHOT' apply false
+    id 'net.fabricmc.fabric-loom' version '1.18.2' apply false
 }
 
 def javaVersion = 25
