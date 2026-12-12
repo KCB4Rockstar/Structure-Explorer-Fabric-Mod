@@ -11,7 +11,9 @@ import in.fellaguy.StructureExplorer.network.GuiTarget;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.HashMap;
@@ -27,6 +29,8 @@ public final class ExplorerNetworking {
 
     // Minimum ticks between snapshot requests from one player (snapshots can be large)
     private static final int REQUEST_COOLDOWN_TICKS = 10;
+    // 1.20.1 custom payload packets are capped at 1 MiB and cannot be split
+    private static final int MAX_PAYLOAD_BYTES = 1048576;
 
     private static final Set<UUID> guiPlayers = new HashSet<>();
     private static final Map<UUID, Integer> lastRequestTick = new HashMap<>();
@@ -48,7 +52,11 @@ public final class ExplorerNetworking {
                 Integer last = lastRequestTick.get(player.getUUID());
                 if (last != null && now - last < REQUEST_COOLDOWN_TICKS) return;
                 lastRequestTick.put(player.getUUID(), now);
-                sendScreen(player, payload.target());
+                if (!sendScreen(player, payload.target())) {
+                    player.sendSystemMessage(Component.literal(
+                        "Too much data for the Structure Explorer GUI on this server, use the /explorer commands instead")
+                        .withStyle(ChatFormatting.RED), true);
+                }
             });
         });
 
@@ -76,17 +84,21 @@ public final class ExplorerNetworking {
 
         ExplorerGui.setOpener((player, target) -> {
             if (!guiPlayers.contains(player.getUUID())) return false;
-            if (!ServerPlayNetworking.canSend(player, OpenScreen.ID)) return false;
-            sendScreen(player, target);
-            return true;
+            // Falls back to chat output if the snapshot is too big to send
+            return sendScreen(player, target);
         });
     }
 
-    private static void sendScreen(ServerPlayer player, GuiTarget target) {
-        if (!ServerPlayNetworking.canSend(player, OpenScreen.ID)) return;
+    private static boolean sendScreen(ServerPlayer player, GuiTarget target) {
+        if (!ServerPlayNetworking.canSend(player, OpenScreen.ID)) return false;
         OpenScreen payload = new OpenScreen(ExplorerGui.buildSnapshot(player.getServer(), player), target);
         FriendlyByteBuf out = PacketByteBufs.create();
         payload.write(out);
+        if (out.readableBytes() > MAX_PAYLOAD_BYTES) {
+            out.release();
+            return false;
+        }
         ServerPlayNetworking.send(player, OpenScreen.ID, out);
+        return true;
     }
 }
