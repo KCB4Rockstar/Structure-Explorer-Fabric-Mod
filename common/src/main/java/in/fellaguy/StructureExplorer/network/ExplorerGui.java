@@ -11,9 +11,8 @@ import in.fellaguy.StructureExplorer.network.ExplorerSnapshot.PlayerEntry;
 import in.fellaguy.StructureExplorer.network.ExplorerSnapshot.StructureEntry;
 import in.fellaguy.StructureExplorer.translations.StructureTranslations;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -39,7 +38,7 @@ public final class ExplorerGui {
     }
 
     public static boolean isOp(ServerPlayer player) {
-        return Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(player.createCommandSourceStack());
+        return player.hasPermissions(2);
     }
 
     // OPs always; non-OPs only when nonOpsCanViewOthersInstances is enabled in the server config
@@ -60,13 +59,13 @@ public final class ExplorerGui {
         PlayerNameCache names = PlayerNameCache.get(server);
 
         // Every registered structure first (sorted), then any discovered ones no longer registered
-        List<Identifier> registered = new ArrayList<>(
-            server.registryAccess().lookupOrThrow(Registries.STRUCTURE).keySet());
-        registered.sort(Comparator.comparing(Identifier::toString));
+        List<ResourceLocation> registered = new ArrayList<>(
+            server.registryAccess().registryOrThrow(Registries.STRUCTURE).keySet());
+        registered.sort(Comparator.comparing(ResourceLocation::toString));
 
         List<StructureEntry> structures = new ArrayList<>();
-        Map<Identifier, Integer> index = new HashMap<>();
-        for (Identifier id : registered) {
+        Map<ResourceLocation, Integer> index = new HashMap<>();
+        for (ResourceLocation id : registered) {
             index.put(id, structures.size());
             structures.add(new StructureEntry(id, StructureTranslations.resolve(id), true));
         }
@@ -81,7 +80,7 @@ public final class ExplorerGui {
             String name = online != null ? online.getScoreboardName() : names.resolveName(uuid);
 
             List<Discovery> discoveries = new ArrayList<>();
-            for (Identifier id : data.getStructuresForPlayer(uuid)) {
+            for (ResourceLocation id : data.getStructuresForPlayer(uuid)) {
                 Integer idx = index.get(id);
                 if (idx == null) {
                     idx = structures.size();
@@ -102,7 +101,7 @@ public final class ExplorerGui {
 
         // The viewer's own instances (with coordinates)
         List<InstanceGroup> viewerInstances = new ArrayList<>();
-        for (Identifier id : data.getStructuresForPlayer(viewer.getUUID())) {
+        for (ResourceLocation id : data.getStructuresForPlayer(viewer.getUUID())) {
             List<StructureInstance> instances = data.getInstances(viewer.getUUID(), id);
             if (instances.isEmpty()) continue;
             viewerInstances.add(new InstanceGroup(index.get(id), toInstanceData(instances)));

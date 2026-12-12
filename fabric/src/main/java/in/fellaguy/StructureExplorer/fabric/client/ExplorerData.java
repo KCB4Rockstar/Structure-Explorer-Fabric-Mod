@@ -6,7 +6,7 @@ import in.fellaguy.StructureExplorer.network.ExplorerSnapshot.InstanceData;
 import in.fellaguy.StructureExplorer.network.ExplorerSnapshot.InstanceGroup;
 import in.fellaguy.StructureExplorer.network.ExplorerSnapshot.PlayerEntry;
 import in.fellaguy.StructureExplorer.network.ExplorerSnapshot.StructureEntry;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.*;
 
@@ -18,7 +18,7 @@ final class ExplorerData {
     final List<StructureEntry> structures;
     final List<PlayerEntry> players;
     final Map<UUID, PlayerEntry> playersById = new HashMap<>();
-    final Map<Identifier, Integer> structureIndex = new HashMap<>();
+    final Map<ResourceLocation, Integer> structureIndex = new HashMap<>();
     // player -> (structure index -> discovery)
     final Map<UUID, Map<Integer, Discovery>> discoveries = new HashMap<>();
     // structure index -> discoverers, earliest first (unknown dates last)

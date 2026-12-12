@@ -1,13 +1,13 @@
 package in.fellaguy.StructureExplorer.network;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.UUID;
 
 // Which view the client GUI should open on. player/structure are null when not relevant.
 // For DISCOVERIES and INSTANCES a null player means "the viewer".
-public record GuiTarget(Kind kind, UUID player, Identifier structure) {
+public record GuiTarget(Kind kind, UUID player, ResourceLocation structure) {
 
     public enum Kind {
         KEEP,          // refresh data, keep whatever view the client is on
@@ -28,11 +28,11 @@ public record GuiTarget(Kind kind, UUID player, Identifier structure) {
         return new GuiTarget(Kind.DISCOVERIES, player, null);
     }
 
-    public static GuiTarget structure(Identifier structure) {
+    public static GuiTarget structure(ResourceLocation structure) {
         return new GuiTarget(Kind.STRUCTURE, null, structure);
     }
 
-    public static GuiTarget instances(UUID player, Identifier structure) {
+    public static GuiTarget instances(UUID player, ResourceLocation structure) {
         return new GuiTarget(Kind.INSTANCES, player, structure);
     }
 
@@ -41,13 +41,13 @@ public record GuiTarget(Kind kind, UUID player, Identifier structure) {
         buf.writeBoolean(player != null);
         if (player != null) buf.writeUUID(player);
         buf.writeBoolean(structure != null);
-        if (structure != null) buf.writeIdentifier(structure);
+        if (structure != null) buf.writeResourceLocation(structure);
     }
 
     public static GuiTarget read(FriendlyByteBuf buf) {
         Kind kind = buf.readEnum(Kind.class);
         UUID player = buf.readBoolean() ? buf.readUUID() : null;
-        Identifier structure = buf.readBoolean() ? buf.readIdentifier() : null;
+        ResourceLocation structure = buf.readBoolean() ? buf.readResourceLocation() : null;
         return new GuiTarget(kind, player, structure);
     }
 }

@@ -14,14 +14,13 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
-import net.minecraft.resources.Identifier;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import org.lwjgl.glfw.GLFW;
@@ -57,7 +56,7 @@ public class ExplorerScreen extends Screen {
     private static final class View {
         final Kind kind;
         UUID player;            // DISCOVERIES: whose list. STRUCTURE (instances mode): whose instances
-        Identifier structure;   // STRUCTURE
+        ResourceLocation structure;   // STRUCTURE
         boolean instancesMode;  // STRUCTURE: show instances instead of discoverers
         int page;
         String search = "";
@@ -253,7 +252,7 @@ public class ExplorerScreen extends Screen {
         int searchX = left + 22;
         int searchW = Math.max(60, right - searchX - controlsW);
         searchBox = new EditBox(font, searchX + 1, y2 + 1, searchW - 2, 18, Component.literal("Search"));
-        searchBox.setHint(Component.literal("Search... (Ctrl+F)").withColor(DARK_GREY));
+        searchBox.setHint(Component.literal("Search... (Ctrl+F)").withStyle(Style.EMPTY.withColor(DARK_GREY)));
         searchBox.setMaxLength(64);
         searchBox.setValue(view.search);
         searchBox.setResponder(s -> {
@@ -379,7 +378,9 @@ public class ExplorerScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        renderBackground(g);
         super.render(g, mouseX, mouseY, partialTick);
+        pendingTooltip = null;
         if (rowsDirty) rebuildRows();
 
         prevButton.active = view.page > 0;
@@ -399,6 +400,15 @@ public class ExplorerScreen extends Screen {
         int infoX = left + 136;
         int infoMax = right - 166 - infoX;
         if (infoMax > 20) g.drawString(font, fit(Component.literal(info), infoMax), infoX, footerY + 6, infoColor);
+
+        if (pendingTooltip != null) g.renderComponentTooltip(font, pendingTooltip, mouseX, mouseY);
+    }
+
+    // 1.20.1 has no deferred tooltips; remember it and draw it last so it is on top
+    private List<Component> pendingTooltip;
+
+    private void tooltip(List<Component> lines) {
+        pendingTooltip = lines;
     }
 
     private void renderList(GuiGraphics g, int mouseX, int mouseY) {
@@ -432,7 +442,7 @@ public class ExplorerScreen extends Screen {
 
         if (hoveredRow != null) {
             List<Component> tip = hoveredRow.tooltip(hoveredRel, w);
-            if (tip != null && !tip.isEmpty()) g.setComponentTooltipForNextFrame(font, tip, mouseX, mouseY);
+            if (tip != null && !tip.isEmpty()) tooltip(tip);
         }
     }
 
@@ -475,7 +485,7 @@ public class ExplorerScreen extends Screen {
         boolean self = uuid.equals(data.viewer());
 
         PlayerHeads.draw(g, uuid, name, x, y + 2, 24);
-        Component title = Component.literal(self ? "Your discoveries" : name + "'s discoveries").withColor(self ? WHITE : AQUA);
+        Component title = Component.literal(self ? "Your discoveries" : name + "'s discoveries").withStyle(Style.EMPTY.withColor(self ? WHITE : AQUA));
         g.drawString(font, title, x + 30, y + 3, WHITE);
         if (PlayerHeads.isOnline(uuid)) {
             g.drawString(font, "●", x + 32 + font.width(title), y + 3, GREEN);
@@ -503,13 +513,13 @@ public class ExplorerScreen extends Screen {
         // Per-mod breakdown when hovering the progress bar
         if (mouseX >= barX && mouseX < barX + barW && mouseY >= barY - 2 && mouseY < barY + 10) {
             List<Component> lines = new ArrayList<>();
-            lines.add(Component.literal("Progress by mod").withColor(GOLD));
+            lines.add(Component.literal("Progress by mod").withStyle(Style.EMPTY.withColor(GOLD)));
             for (String ns : data.namespaces) {
                 int t = data.totalFor(ns);
                 if (t == 0) continue;
-                lines.add(Component.literal(ns + ": " + data.countFor(uuid, ns) + " / " + t).withColor(GREY));
+                lines.add(Component.literal(ns + ": " + data.countFor(uuid, ns) + " / " + t).withStyle(Style.EMPTY.withColor(GREY)));
             }
-            g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+            tooltip(lines);
         }
     }
 
@@ -646,19 +656,19 @@ public class ExplorerScreen extends Screen {
             public List<Component> tooltip(int relX, int w) {
                 List<Component> t = new ArrayList<>();
                 t.add(s.name());
-                t.add(Component.literal(s.id().toString()).withColor(DARK_GREY));
+                t.add(Component.literal(s.id().toString()).withStyle(Style.EMPTY.withColor(DARK_GREY)));
                 if (d == null) {
-                    t.add(Component.literal("Not discovered yet").withColor(GREY));
+                    t.add(Component.literal("Not discovered yet").withStyle(Style.EMPTY.withColor(GREY)));
                 } else {
-                    if (d.firstFound() > 0) t.add(Component.literal("First found: " + dateTime(d.firstFound())).withColor(GREY));
+                    if (d.firstFound() > 0) t.add(Component.literal("First found: " + dateTime(d.firstFound())).withStyle(Style.EMPTY.withColor(GREY)));
                     List<UUID> ds = data.discoverers.get(idx);
                     int pos = ds.indexOf(target) + 1;
                     if (d.firstFound() > 0) {
-                        t.add(Component.literal(ordinal(pos) + " of " + ds.size() + " discoverers").withColor(first ? GOLD : GREY));
+                        t.add(Component.literal(ordinal(pos) + " of " + ds.size() + " discoverers").withStyle(Style.EMPTY.withColor(first ? GOLD : GREY)));
                     }
-                    if (data.snapshot.trackInstances()) t.add(Component.literal("Instances: " + d.instanceCount()).withColor(GREY));
+                    if (data.snapshot.trackInstances()) t.add(Component.literal("Instances: " + d.instanceCount()).withStyle(Style.EMPTY.withColor(GREY)));
                 }
-                t.add(Component.literal("Click for details").withColor(YELLOW));
+                t.add(Component.literal("Click for details").withStyle(Style.EMPTY.withColor(YELLOW)));
                 return t;
             }
         };
@@ -725,14 +735,14 @@ public class ExplorerScreen extends Screen {
             @Override
             public List<Component> tooltip(int relX, int w) {
                 List<Component> t = new ArrayList<>();
-                t.add(Component.literal(p.name()).withColor(AQUA));
-                t.add(Component.literal(isOnline(p) ? "Online" : "Offline").withColor(isOnline(p) ? GREEN : DARK_GREY));
-                t.add(Component.literal("Found " + count + " of " + total + " structures (" + percent(count, total) + ")").withColor(GREY));
+                t.add(Component.literal(p.name()).withStyle(Style.EMPTY.withColor(AQUA)));
+                t.add(Component.literal(isOnline(p) ? "Online" : "Offline").withStyle(Style.EMPTY.withColor(isOnline(p) ? GREEN : DARK_GREY)));
+                t.add(Component.literal("Found " + count + " of " + total + " structures (" + percent(count, total) + ")").withStyle(Style.EMPTY.withColor(GREY)));
                 int firsts = data.firstDiscoveries.getOrDefault(p.uuid(), 0);
-                if (firsts > 0) t.add(Component.literal("★ First to find " + firsts).withColor(YELLOW));
+                if (firsts > 0) t.add(Component.literal("★ First to find " + firsts).withStyle(Style.EMPTY.withColor(YELLOW)));
                 long last = data.lastActivity(p.uuid());
-                if (last > 0) t.add(Component.literal("Last discovery: " + dateTime(last)).withColor(GREY));
-                t.add(Component.literal("Click to view discoveries").withColor(YELLOW));
+                if (last > 0) t.add(Component.literal("Last discovery: " + dateTime(last)).withStyle(Style.EMPTY.withColor(GREY)));
+                t.add(Component.literal("Click to view discoveries").withStyle(Style.EMPTY.withColor(YELLOW)));
                 return t;
             }
         };
@@ -795,15 +805,15 @@ public class ExplorerScreen extends Screen {
             public List<Component> tooltip(int relX, int w) {
                 List<Component> t = new ArrayList<>();
                 t.add(s.name());
-                t.add(Component.literal(s.id().toString()).withColor(DARK_GREY));
-                t.add(Component.literal("Found by " + ds.size() + " of " + data.players.size() + " players").withColor(GREY));
+                t.add(Component.literal(s.id().toString()).withStyle(Style.EMPTY.withColor(DARK_GREY)));
+                t.add(Component.literal("Found by " + ds.size() + " of " + data.players.size() + " players").withStyle(Style.EMPTY.withColor(GREY)));
                 for (int i = 0; i < Math.min(8, ds.size()); i++) {
                     Discovery d = data.discovery(ds.get(i), idx);
                     String when = d != null && d.firstFound() > 0 ? " - " + dateShort(d.firstFound()) : "";
-                    t.add(Component.literal(" " + ordinal(i + 1) + ": " + data.name(ds.get(i)) + when).withColor(i == 0 ? GOLD : GREY));
+                    t.add(Component.literal(" " + ordinal(i + 1) + ": " + data.name(ds.get(i)) + when).withStyle(Style.EMPTY.withColor(i == 0 ? GOLD : GREY)));
                 }
-                if (ds.size() > 8) t.add(Component.literal(" ...and " + (ds.size() - 8) + " more").withColor(DARK_GREY));
-                t.add(Component.literal("Click for details").withColor(YELLOW));
+                if (ds.size() > 8) t.add(Component.literal(" ...and " + (ds.size() - 8) + " more").withStyle(Style.EMPTY.withColor(DARK_GREY)));
+                t.add(Component.literal("Click for details").withStyle(Style.EMPTY.withColor(YELLOW)));
                 return t;
             }
         };
@@ -849,8 +859,8 @@ public class ExplorerScreen extends Screen {
 
             @Override
             public List<Component> tooltip(int relX, int w) {
-                return List.of(Component.literal(p.name()).withColor(AQUA),
-                    Component.literal("Click to view discoveries").withColor(YELLOW));
+                return List.of(Component.literal(p.name()).withStyle(Style.EMPTY.withColor(AQUA)),
+                    Component.literal("Click to view discoveries").withStyle(Style.EMPTY.withColor(YELLOW)));
             }
         };
     }
@@ -896,9 +906,9 @@ public class ExplorerScreen extends Screen {
             @Override
             public List<Component> tooltip(int relX, int w) {
                 List<Component> t = new ArrayList<>();
-                t.add(Component.literal(dateTime(e.time())).withColor(GREY));
-                if (first) t.add(Component.literal("★ First discoverer").withColor(GOLD));
-                t.add(Component.literal(relX < 26 + font.width(name) ? "Click to view " + name : "Click for structure details").withColor(YELLOW));
+                t.add(Component.literal(dateTime(e.time())).withStyle(Style.EMPTY.withColor(GREY)));
+                if (first) t.add(Component.literal("★ First discoverer").withStyle(Style.EMPTY.withColor(GOLD)));
+                t.add(Component.literal(relX < 26 + font.width(name) ? "Click to view " + name : "Click for structure details").withStyle(Style.EMPTY.withColor(YELLOW)));
                 return t;
             }
         };
@@ -967,9 +977,9 @@ public class ExplorerScreen extends Screen {
             @Override
             public List<Component> tooltip(int relX, int w) {
                 if (showLink && relX >= w - 4 - font.width(link)) {
-                    return List.of(Component.literal("Show " + name + "'s instances of this structure").withColor(YELLOW));
+                    return List.of(Component.literal("Show " + name + "'s instances of this structure").withStyle(Style.EMPTY.withColor(YELLOW)));
                 }
-                return List.of(Component.literal("Click to view " + name + "'s discoveries").withColor(YELLOW));
+                return List.of(Component.literal("Click to view " + name + "'s discoveries").withStyle(Style.EMPTY.withColor(YELLOW)));
             }
         };
     }
@@ -1072,10 +1082,10 @@ public class ExplorerScreen extends Screen {
                 if (pos == null) return null;
                 int cs = copyStart(w);
                 if (relX >= cs && relX < cs + font.width(copy)) {
-                    return List.of(Component.literal("Copy coordinates to clipboard").withColor(YELLOW));
+                    return List.of(Component.literal("Copy coordinates to clipboard").withStyle(Style.EMPTY.withColor(YELLOW)));
                 }
                 if (op && relX >= tpStart(w)) {
-                    return List.of(Component.literal("Teleport here (in your current dimension)").withColor(YELLOW));
+                    return List.of(Component.literal("Teleport here (in your current dimension)").withStyle(Style.EMPTY.withColor(YELLOW)));
                 }
                 return null;
             }
@@ -1085,18 +1095,16 @@ public class ExplorerScreen extends Screen {
     // --- Input ---
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (super.mouseClicked(event, doubleClick)) return true;
-        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_4) {
+    public boolean mouseClicked(double mx, double my, int button) {
+        if (super.mouseClicked(mx, my, button)) return true;
+        if (button == GLFW.GLFW_MOUSE_BUTTON_4) {
             back();
             return true;
         }
-        if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
+        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
 
         int x = left + 2;
         int w = right - left - 4;
-        double mx = event.x();
-        double my = event.y();
         if (mx < x || mx >= x + w || my < listTop || my >= listBottom) return false;
         int slot = (int) ((my - listTop) / ROW_H);
         if (slot >= rowsPerPage()) return false;
@@ -1108,8 +1116,8 @@ public class ExplorerScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)) return true;
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        if (super.mouseScrolled(mouseX, mouseY, scrollY)) return true;
         if (scrollY != 0 && mouseY >= listTop && mouseY < listBottom) {
             changePage(scrollY > 0 ? -1 : 1);
             return true;
@@ -1118,31 +1126,31 @@ public class ExplorerScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         boolean typing = searchBox != null && searchBox.isFocused();
         if (!typing) {
-            if (ExplorerClient.openKey.matches(event)) {
+            if (ExplorerClient.openKey.matches(keyCode, scanCode)) {
                 onClose();
                 return true;
             }
-            if (event.key() == GLFW.GLFW_KEY_BACKSPACE && !history.isEmpty()) {
+            if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !history.isEmpty()) {
                 back();
                 return true;
             }
         }
-        if (event.key() == GLFW.GLFW_KEY_F && (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0 && searchBox != null) {
+        if (keyCode == GLFW.GLFW_KEY_F && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0 && searchBox != null) {
             setFocused(searchBox);
             return true;
         }
-        if (event.key() == GLFW.GLFW_KEY_PAGE_UP) {
+        if (keyCode == GLFW.GLFW_KEY_PAGE_UP) {
             changePage(-1);
             return true;
         }
-        if (event.key() == GLFW.GLFW_KEY_PAGE_DOWN) {
+        if (keyCode == GLFW.GLFW_KEY_PAGE_DOWN) {
             changePage(1);
             return true;
         }
-        return super.keyPressed(event);
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -1165,7 +1173,7 @@ public class ExplorerScreen extends Screen {
         return PlayerHeads.isOnline(p.uuid());
     }
 
-    private static String instanceKey(UUID player, Identifier structure) {
+    private static String instanceKey(UUID player, ResourceLocation structure) {
         return player + "|" + structure;
     }
 

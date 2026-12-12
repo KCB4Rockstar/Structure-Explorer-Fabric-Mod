@@ -1,10 +1,9 @@
 package in.fellaguy.StructureExplorer.network;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +25,7 @@ public record ExplorerSnapshot(
 ) {
 
     // inRegistry=false for structures that were discovered but whose mod/datapack is no longer loaded
-    public record StructureEntry(Identifier id, Component name, boolean inRegistry) {}
+    public record StructureEntry(ResourceLocation id, Component name, boolean inRegistry) {}
 
     public record PlayerEntry(UUID uuid, String name, boolean online, List<Discovery> discoveries) {}
 
@@ -35,13 +34,13 @@ public record ExplorerSnapshot(
 
     // origin may be null (legacy records), timestamp -1 if unknown
     public record InstanceData(BlockPos origin, long timestamp) {
-        public void write(RegistryFriendlyByteBuf buf) {
+        public void write(FriendlyByteBuf buf) {
             buf.writeBoolean(origin != null);
             if (origin != null) buf.writeBlockPos(origin);
             buf.writeVarLong(timestamp + 1);
         }
 
-        public static InstanceData read(RegistryFriendlyByteBuf buf) {
+        public static InstanceData read(FriendlyByteBuf buf) {
             BlockPos origin = buf.readBoolean() ? buf.readBlockPos() : null;
             long ts = buf.readVarLong() - 1;
             return new InstanceData(origin, ts);
@@ -50,7 +49,7 @@ public record ExplorerSnapshot(
 
     public record InstanceGroup(int structure, List<InstanceData> instances) {}
 
-    public void write(RegistryFriendlyByteBuf buf) {
+    public void write(FriendlyByteBuf buf) {
         buf.writeUUID(viewer);
         buf.writeBoolean(viewerIsOp);
         buf.writeBoolean(viewerSeesAllInstances);
@@ -59,8 +58,8 @@ public record ExplorerSnapshot(
 
         buf.writeVarInt(structures.size());
         for (StructureEntry s : structures) {
-            buf.writeIdentifier(s.id());
-            ComponentSerialization.STREAM_CODEC.encode(buf, s.name());
+            buf.writeResourceLocation(s.id());
+            buf.writeComponent(s.name());
             buf.writeBoolean(s.inRegistry());
         }
 
@@ -85,7 +84,7 @@ public record ExplorerSnapshot(
         }
     }
 
-    public static ExplorerSnapshot read(RegistryFriendlyByteBuf buf) {
+    public static ExplorerSnapshot read(FriendlyByteBuf buf) {
         UUID viewer = buf.readUUID();
         boolean isOp = buf.readBoolean();
         boolean seesAll = buf.readBoolean();
@@ -95,8 +94,8 @@ public record ExplorerSnapshot(
         int sCount = buf.readVarInt();
         List<StructureEntry> structures = new ArrayList<>(sCount);
         for (int i = 0; i < sCount; i++) {
-            Identifier id = buf.readIdentifier();
-            Component name = ComponentSerialization.STREAM_CODEC.decode(buf);
+            ResourceLocation id = buf.readResourceLocation();
+            Component name = buf.readComponent();
             boolean inReg = buf.readBoolean();
             structures.add(new StructureEntry(id, name, inReg));
         }

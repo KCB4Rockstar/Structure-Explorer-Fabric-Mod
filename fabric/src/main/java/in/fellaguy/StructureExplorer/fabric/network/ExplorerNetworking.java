@@ -8,9 +8,10 @@ import in.fellaguy.StructureExplorer.network.ExplorerPayloads.OpenScreen;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.RequestInstances;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.RequestScreen;
 import in.fellaguy.StructureExplorer.network.GuiTarget;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.HashMap;
@@ -31,37 +32,41 @@ public final class ExplorerNetworking {
     private static final Map<UUID, Integer> lastRequestTick = new HashMap<>();
 
     public static void init() {
-        PayloadTypeRegistry.playS2C().register(OpenScreen.TYPE, OpenScreen.CODEC);
-        PayloadTypeRegistry.playS2C().register(Instances.TYPE, Instances.CODEC);
-        PayloadTypeRegistry.playC2S().register(RequestScreen.TYPE, RequestScreen.CODEC);
-        PayloadTypeRegistry.playC2S().register(RequestInstances.TYPE, RequestInstances.CODEC);
-        PayloadTypeRegistry.playC2S().register(ClientPrefs.TYPE, ClientPrefs.CODEC);
-
-        ServerPlayNetworking.registerGlobalReceiver(ClientPrefs.TYPE, (payload, context) -> {
-            UUID uuid = context.player().getUUID();
-            if (payload.openGuiForCommands()) guiPlayers.add(uuid);
-            else guiPlayers.remove(uuid);
+        // 1.20.1 receivers run on the network thread: read the buffer there, act on the server thread
+        ServerPlayNetworking.registerGlobalReceiver(ClientPrefs.ID, (server, player, handler, buf, sender) -> {
+            ClientPrefs payload = ClientPrefs.read(buf);
+            server.execute(() -> {
+                if (payload.openGuiForCommands()) guiPlayers.add(player.getUUID());
+                else guiPlayers.remove(player.getUUID());
+            });
         });
 
-        ServerPlayNetworking.registerGlobalReceiver(RequestScreen.TYPE, (payload, context) -> {
-            ServerPlayer player = context.player();
-            int now = context.server().getTickCount();
-            Integer last = lastRequestTick.get(player.getUUID());
-            if (last != null && now - last < REQUEST_COOLDOWN_TICKS) return;
-            lastRequestTick.put(player.getUUID(), now);
-            sendScreen(player, payload.target());
+        ServerPlayNetworking.registerGlobalReceiver(RequestScreen.ID, (server, player, handler, buf, sender) -> {
+            RequestScreen payload = RequestScreen.read(buf);
+            server.execute(() -> {
+                int now = server.getTickCount();
+                Integer last = lastRequestTick.get(player.getUUID());
+                if (last != null && now - last < REQUEST_COOLDOWN_TICKS) return;
+                lastRequestTick.put(player.getUUID(), now);
+                sendScreen(player, payload.target());
+            });
         });
 
-        ServerPlayNetworking.registerGlobalReceiver(RequestInstances.TYPE, (payload, context) -> {
-            ServerPlayer player = context.player();
-            // Same rule as /explorer playerinstances: OPs, or everyone if the server config allows it
-            if (!player.getUUID().equals(payload.player()) && !ExplorerGui.canViewOthersInstances(player)) return;
-            PlayerStructureData data = PlayerStructureData.get(context.server());
-            ServerPlayNetworking.send(player, new Instances(
-                payload.player(),
-                payload.structure(),
-                ExplorerGui.toInstanceData(data.getInstances(payload.player(), payload.structure()))
-            ));
+        ServerPlayNetworking.registerGlobalReceiver(RequestInstances.ID, (server, player, handler, buf, sender) -> {
+            RequestInstances payload = RequestInstances.read(buf);
+            server.execute(() -> {
+                // Same rule as /explorer playerinstances: OPs, or everyone if the server config allows it
+                if (!player.getUUID().equals(payload.player()) && !ExplorerGui.canViewOthersInstances(player)) return;
+                PlayerStructureData data = PlayerStructureData.get(server);
+                Instances reply = new Instances(
+                    payload.player(),
+                    payload.structure(),
+                    ExplorerGui.toInstanceData(data.getInstances(payload.player(), payload.structure()))
+                );
+                FriendlyByteBuf out = PacketByteBufs.create();
+                reply.write(out);
+                ServerPlayNetworking.send(player, Instances.ID, out);
+            });
         });
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -71,15 +76,17 @@ public final class ExplorerNetworking {
 
         ExplorerGui.setOpener((player, target) -> {
             if (!guiPlayers.contains(player.getUUID())) return false;
-            if (!ServerPlayNetworking.canSend(player, OpenScreen.TYPE)) return false;
+            if (!ServerPlayNetworking.canSend(player, OpenScreen.ID)) return false;
             sendScreen(player, target);
             return true;
         });
     }
 
     private static void sendScreen(ServerPlayer player, GuiTarget target) {
-        if (!ServerPlayNetworking.canSend(player, OpenScreen.TYPE)) return;
-        ServerPlayNetworking.send(player, new OpenScreen(
-            ExplorerGui.buildSnapshot(player.level().getServer(), player), target));
+        if (!ServerPlayNetworking.canSend(player, OpenScreen.ID)) return;
+        OpenScreen payload = new OpenScreen(ExplorerGui.buildSnapshot(player.getServer(), player), target);
+        FriendlyByteBuf out = PacketByteBufs.create();
+        payload.write(out);
+        ServerPlayNetworking.send(player, OpenScreen.ID, out);
     }
 }

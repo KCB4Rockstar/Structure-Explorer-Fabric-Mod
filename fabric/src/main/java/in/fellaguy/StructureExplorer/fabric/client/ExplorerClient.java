@@ -16,8 +16,10 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.FriendlyByteBuf;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.UUID;
@@ -29,18 +31,23 @@ public class ExplorerClient implements ClientModInitializer {
     public void onInitializeClient() {
         ClientConfig.load();
 
-        KeyMapping.Category category = KeyMapping.Category.register(
-            Identifier.fromNamespaceAndPath(StructureExplorer.MODID, "main"));
         openKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-            "key.structureexplorer.open", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, category));
+            "key.structureexplorer.open", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K,
+            "key.category." + StructureExplorer.MODID + ".main"));
 
-        ClientPlayNetworking.registerGlobalReceiver(OpenScreen.TYPE, (payload, context) ->
-            ExplorerScreen.open(context.client(), payload.snapshot(), payload.target()));
+        // 1.20.1 receivers run on the network thread: read the buffer there, act on the client thread
+        ClientPlayNetworking.registerGlobalReceiver(OpenScreen.ID, (client, handler, buf, sender) -> {
+            OpenScreen payload = OpenScreen.read(buf);
+            client.execute(() -> ExplorerScreen.open(client, payload.snapshot(), payload.target()));
+        });
 
-        ClientPlayNetworking.registerGlobalReceiver(Instances.TYPE, (payload, context) -> {
-            if (context.client().screen instanceof ExplorerScreen screen) {
-                screen.acceptInstances(payload);
-            }
+        ClientPlayNetworking.registerGlobalReceiver(Instances.ID, (client, handler, buf, sender) -> {
+            Instances payload = Instances.read(buf);
+            client.execute(() -> {
+                if (client.screen instanceof ExplorerScreen screen) {
+                    screen.acceptInstances(payload);
+                }
+            });
         });
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> sendPrefs());
@@ -48,7 +55,7 @@ public class ExplorerClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openKey.consumeClick()) {
                 if (client.player == null) continue;
-                if (!ClientPlayNetworking.canSend(RequestScreen.TYPE)) {
+                if (!ClientPlayNetworking.canSend(RequestScreen.ID)) {
                     client.player.displayClientMessage(Component.literal("Structure Explorer is not installed on this server.")
                         .withStyle(ChatFormatting.RED), true);
                     continue;
@@ -59,9 +66,7 @@ public class ExplorerClient implements ClientModInitializer {
     }
 
     public static void sendPrefs() {
-        if (ClientPlayNetworking.canSend(ClientPrefs.TYPE)) {
-            ClientPlayNetworking.send(new ClientPrefs(ClientConfig.get().openGuiForCommands));
-        }
+        send(ClientPrefs.ID, buf -> new ClientPrefs(ClientConfig.get().openGuiForCommands).write(buf));
     }
 
     public static void setOpenGuiForCommands(boolean value) {
@@ -71,15 +76,18 @@ public class ExplorerClient implements ClientModInitializer {
     }
 
     public static void requestScreen(GuiTarget target) {
-        if (ClientPlayNetworking.canSend(RequestScreen.TYPE)) {
-            ClientPlayNetworking.send(new RequestScreen(target));
-        }
+        send(RequestScreen.ID, buf -> new RequestScreen(target).write(buf));
     }
 
-    public static void requestInstances(UUID player, Identifier structure) {
-        if (ClientPlayNetworking.canSend(RequestInstances.TYPE)) {
-            ClientPlayNetworking.send(new RequestInstances(player, structure));
-        }
+    public static void requestInstances(UUID player, ResourceLocation structure) {
+        send(RequestInstances.ID, buf -> new RequestInstances(player, structure).write(buf));
+    }
+
+    private static void send(ResourceLocation channel, java.util.function.Consumer<FriendlyByteBuf> writer) {
+        if (!ClientPlayNetworking.canSend(channel)) return;
+        FriendlyByteBuf buf = PacketByteBufs.create();
+        writer.accept(buf);
+        ClientPlayNetworking.send(channel, buf);
     }
 
     static Minecraft mc() {
