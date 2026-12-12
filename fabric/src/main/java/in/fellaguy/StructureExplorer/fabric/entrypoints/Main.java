@@ -186,6 +186,7 @@ public class Main implements ModInitializer {
         ModConfig.load(FabricLoader.getInstance().getConfigDir());
         StructureExplorer.useMonthDayYear = ModConfig.get().useMonthDayYear;
         StructureExplorer.trackInstances = ModConfig.get().trackInstances;
+        StructureExplorer.nonOpsCanViewOthersInstances = ModConfig.get().nonOpsCanViewOthersInstances;
     }
 
     private static String getOrdinalSuffix(int n) {

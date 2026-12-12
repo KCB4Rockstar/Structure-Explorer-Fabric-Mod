@@ -42,6 +42,11 @@ public final class ExplorerGui {
         return Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(player.createCommandSourceStack());
     }
 
+    // OPs always; non-OPs only when nonOpsCanViewOthersInstances is enabled in the server config
+    public static boolean canViewOthersInstances(ServerPlayer player) {
+        return StructureExplorer.nonOpsCanViewOthersInstances || isOp(player);
+    }
+
     public static List<InstanceData> toInstanceData(List<StructureInstance> instances) {
         List<InstanceData> out = new ArrayList<>(instances.size());
         for (StructureInstance i : instances) {
@@ -106,6 +111,7 @@ public final class ExplorerGui {
         return new ExplorerSnapshot(
             viewer.getUUID(),
             isOp(viewer),
+            canViewOthersInstances(viewer),
             StructureExplorer.trackInstances,
             StructureExplorer.useMonthDayYear,
             structures,
