@@ -378,8 +378,10 @@ public class ExplorerScreen extends Screen {
     // --- Rendering ---
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
+        int mouseX = g.mouseX();
+        int mouseY = g.mouseY();
         if (rowsDirty) rebuildRows();
 
         prevButton.active = view.page > 0;
@@ -1153,7 +1155,7 @@ public class ExplorerScreen extends Screen {
     // --- Helpers ---
 
     private void playClick() {
-        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
     }
 
     private void setStatus(String text) {
