@@ -1,12 +1,14 @@
 package in.fellaguy.StructureExplorer.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.ClickEvent;
@@ -43,6 +45,11 @@ import java.util.Map;
 
 public class SECommand {
     private static final PermissionCheck GAMEMASTER = new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER);
+    private static final SuggestionProvider<CommandSourceStack> PLAYER_NAMES = SuggestionProviders.serverOnly(
+        (server, ctx, builder) -> {
+            PlayerNameCache.get(server).getAllNames().forEach(builder::suggest);
+            return builder.buildFuture();
+        });
 
     private static final int ITEMS_PER_PAGE = 8;
 
@@ -59,23 +66,23 @@ public class SECommand {
                     return sendPaginatedStructures(cs, player.getUUID(), player.getScoreboardName(), 1);
                 })
                 .then(Commands.literal("page")
-                    .then(Commands.argument("page", IntegerArgumentType.integer(1))
+                    .then(Commands.argument("page", IntegerArgument.integer(1))
                         .executes(cs -> {
                             if (!cs.getSource().isPlayer()) {
                                 cs.getSource().sendSuccess(() -> Component.literal("A player must run this command."), false);
                                 return 0;
                             }
                             ServerPlayer player = cs.getSource().getPlayer();
-                            return sendPaginatedStructures(cs, player.getUUID(), player.getScoreboardName(), IntegerArgumentType.getInteger(cs, "page"));
+                            return sendPaginatedStructures(cs, player.getUUID(), player.getScoreboardName(), IntegerArgument.getInteger(cs, "page"));
                         })
                     )
                 )
 
                 // /explorer structure <structureId> - list all players who found it
                 .then(Commands.literal("structure")
-                    .then(Commands.argument("structureId", StringArgumentType.string())
+                    .then(Commands.argument("structureId", StringArgument.string())
                         .executes(cs -> {
-                            String structureIdStr = StringArgumentType.getString(cs, "structureId");
+                            String structureIdStr = StringArgument.getString(cs, "structureId");
                             Identifier structureId = Identifier.tryParse(structureIdStr);
                             if (structureId == null) {
                                 cs.getSource().sendSuccess(() -> Component.literal("Invalid structure ID: " + structureIdStr), false);
@@ -88,14 +95,10 @@ public class SECommand {
 
                 // /explorer player <name>
                 .then(Commands.literal("player")
-                    .then(Commands.argument("player", StringArgumentType.string())
-                        .suggests((cs, builder) -> {
-                            PlayerNameCache.get(cs.getSource().getServer()).getAllNames()
-                                .forEach(builder::suggest);
-                            return builder.buildFuture();
-                        })
+                    .then(Commands.argument("player", StringArgument.string())
+                        .suggests(PLAYER_NAMES)
                         .executes(cs -> {
-                            String name = StringArgumentType.getString(cs, "player");
+                            String name = StringArgument.getString(cs, "player");
                             UUID uuid = PlayerNameCache.get(cs.getSource().getServer()).resolveUUID(name);
                             if (uuid == null) {
                                 cs.getSource().sendFailure(Component.literal("Unknown player: " + name));
@@ -104,15 +107,15 @@ public class SECommand {
                             return sendPaginatedStructures(cs, uuid, name, 1);
                         })
                         .then(Commands.literal("page")
-                            .then(Commands.argument("page", IntegerArgumentType.integer(1))
+                            .then(Commands.argument("page", IntegerArgument.integer(1))
                                 .executes(cs -> {
-                                    String name = StringArgumentType.getString(cs, "player");
+                                    String name = StringArgument.getString(cs, "player");
                                     UUID uuid = PlayerNameCache.get(cs.getSource().getServer()).resolveUUID(name);
                                     if (uuid == null) {
                                         cs.getSource().sendFailure(Component.literal("Unknown player: " + name));
                                         return 0;
                                     }
-                                    return sendPaginatedStructures(cs, uuid, name, IntegerArgumentType.getInteger(cs, "page"));
+                                    return sendPaginatedStructures(cs, uuid, name, IntegerArgument.getInteger(cs, "page"));
                                 })
                             )
                         )
@@ -123,8 +126,8 @@ public class SECommand {
                 .then(Commands.literal("leaderboard")
                     .executes(cs -> sendLeaderboard(cs, 1))
                     .then(Commands.literal("page")
-                        .then(Commands.argument("page", IntegerArgumentType.integer(1))
-                            .executes(cs -> sendLeaderboard(cs, IntegerArgumentType.getInteger(cs, "page")))
+                        .then(Commands.argument("page", IntegerArgument.integer(1))
+                            .executes(cs -> sendLeaderboard(cs, IntegerArgument.getInteger(cs, "page")))
                         )
                     )
                 )
@@ -141,9 +144,9 @@ public class SECommand {
 
                 // /explorer info <structureId> - shows options panel (triggered by clicking a structure name)
                 .then(Commands.literal("info")
-                    .then(Commands.argument("structureId", StringArgumentType.string())
+                    .then(Commands.argument("structureId", StringArgument.string())
                         .executes(cs -> {
-                            String str = StringArgumentType.getString(cs, "structureId");
+                            String str = StringArgument.getString(cs, "structureId");
                             Identifier structureId = Identifier.tryParse(str);
                             if (structureId == null) {
                                 cs.getSource().sendFailure(Component.literal("Invalid structure ID: " + str));
@@ -157,38 +160,34 @@ public class SECommand {
                 // /explorer playerinstances <player> <structureId> [page <n>] - OP: view any player's instances
                 .then(Commands.literal("playerinstances")
                     .requires(Commands.hasPermission(GAMEMASTER))
-                    .then(Commands.argument("player", StringArgumentType.string())
-                        .suggests((cs, builder) -> {
-                            PlayerNameCache.get(cs.getSource().getServer()).getAllNames()
-                                .forEach(builder::suggest);
-                            return builder.buildFuture();
-                        })
-                        .then(Commands.argument("structureId", StringArgumentType.string())
+                    .then(Commands.argument("player", StringArgument.string())
+                        .suggests(PLAYER_NAMES)
+                        .then(Commands.argument("structureId", StringArgument.string())
                             .executes(cs -> {
-                                String name = StringArgumentType.getString(cs, "player");
+                                String name = StringArgument.getString(cs, "player");
                                 UUID uuid = PlayerNameCache.get(cs.getSource().getServer()).resolveUUID(name);
                                 if (uuid == null) {
                                     cs.getSource().sendFailure(Component.literal("Unknown player: " + name));
                                     return 0;
                                 }
-                                String str = StringArgumentType.getString(cs, "structureId");
+                                String str = StringArgument.getString(cs, "structureId");
                                 Identifier structureId = Identifier.tryParse(str);
                                 if (structureId == null) return 0;
                                 return showAdminInstances(cs, uuid, name, structureId, 1);
                             })
                             .then(Commands.literal("page")
-                                .then(Commands.argument("page", IntegerArgumentType.integer(1))
+                                .then(Commands.argument("page", IntegerArgument.integer(1))
                                     .executes(cs -> {
-                                        String name = StringArgumentType.getString(cs, "player");
+                                        String name = StringArgument.getString(cs, "player");
                                         UUID uuid = PlayerNameCache.get(cs.getSource().getServer()).resolveUUID(name);
                                         if (uuid == null) {
                                             cs.getSource().sendFailure(Component.literal("Unknown player: " + name));
                                             return 0;
                                         }
-                                        String str = StringArgumentType.getString(cs, "structureId");
+                                        String str = StringArgument.getString(cs, "structureId");
                                         Identifier structureId = Identifier.tryParse(str);
                                         if (structureId == null) return 0;
-                                        return showAdminInstances(cs, uuid, name, structureId, IntegerArgumentType.getInteger(cs, "page"));
+                                        return showAdminInstances(cs, uuid, name, structureId, IntegerArgument.getInteger(cs, "page"));
                                     })
                                 )
                             )
@@ -209,28 +208,28 @@ public class SECommand {
 
                 // /explorer instances <structureId> [page <n>] - paginated instance list for calling player
                 .then(Commands.literal("instances")
-                    .then(Commands.argument("structureId", StringArgumentType.string())
+                    .then(Commands.argument("structureId", StringArgument.string())
                         .executes(cs -> {
                             if (!cs.getSource().isPlayer()) {
                                 cs.getSource().sendSuccess(() -> Component.literal("A player must run this command."), false);
                                 return 0;
                             }
-                            String str = StringArgumentType.getString(cs, "structureId");
+                            String str = StringArgument.getString(cs, "structureId");
                             Identifier structureId = Identifier.tryParse(str);
                             if (structureId == null) return 0;
                             return showInstances(cs, structureId, 1);
                         })
                         .then(Commands.literal("page")
-                            .then(Commands.argument("page", IntegerArgumentType.integer(1))
+                            .then(Commands.argument("page", IntegerArgument.integer(1))
                                 .executes(cs -> {
                                     if (!cs.getSource().isPlayer()) {
                                         cs.getSource().sendSuccess(() -> Component.literal("A player must run this command."), false);
                                         return 0;
                                     }
-                                    String str = StringArgumentType.getString(cs, "structureId");
+                                    String str = StringArgument.getString(cs, "structureId");
                                     Identifier structureId = Identifier.tryParse(str);
                                     if (structureId == null) return 0;
-                                    return showInstances(cs, structureId, IntegerArgumentType.getInteger(cs, "page"));
+                                    return showInstances(cs, structureId, IntegerArgument.getInteger(cs, "page"));
                                 })
                             )
                         )
