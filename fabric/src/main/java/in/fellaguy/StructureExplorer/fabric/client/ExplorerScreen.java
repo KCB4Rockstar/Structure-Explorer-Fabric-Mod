@@ -9,7 +9,7 @@ import in.fellaguy.StructureExplorer.network.ExplorerSnapshot.StructureEntry;
 import in.fellaguy.StructureExplorer.network.GuiTarget;
 import in.fellaguy.StructureExplorer.network.GuiTarget.Kind;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -78,7 +78,7 @@ public class ExplorerScreen extends Screen {
     }
 
     private interface Row {
-        void render(GuiGraphics g, int x, int y, int w, int mouseX, int mouseY, boolean hovered);
+        void render(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY, boolean hovered);
 
         default void click(int relX, int w) {}
 
@@ -378,8 +378,8 @@ public class ExplorerScreen extends Screen {
     // --- Rendering ---
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
         if (rowsDirty) rebuildRows();
 
         prevButton.active = view.page > 0;
@@ -391,22 +391,22 @@ public class ExplorerScreen extends Screen {
 
         // Footer text
         String pageText = "Page " + (view.page + 1) + "/" + pageCount();
-        g.drawCenteredString(font, pageText, left + 65, footerY + 6, WHITE);
+        g.centeredText(font, pageText, left + 65, footerY + 6, WHITE);
         String info = status != null && System.currentTimeMillis() < statusUntil
             ? status
             : rows.size() + (rows.size() == 1 ? " entry" : " entries");
         int infoColor = status != null && System.currentTimeMillis() < statusUntil ? GREEN : GREY;
         int infoX = left + 136;
         int infoMax = right - 166 - infoX;
-        if (infoMax > 20) g.drawString(font, fit(Component.literal(info), infoMax), infoX, footerY + 6, infoColor);
+        if (infoMax > 20) g.text(font, fit(Component.literal(info), infoMax), infoX, footerY + 6, infoColor);
     }
 
-    private void renderList(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderList(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         g.fill(left, listTop - 2, right, listBottom + 2, PANEL);
-        g.renderOutline(left, listTop - 2, right - left, listBottom - listTop + 4, 0xFF3A3A3A);
+        g.outline(left, listTop - 2, right - left, listBottom - listTop + 4, 0xFF3A3A3A);
 
         if (rows.isEmpty()) {
-            g.drawCenteredString(font, emptyMessage, (left + right) / 2, (listTop + listBottom) / 2 - 4, GREY);
+            g.centeredText(font, emptyMessage, (left + right) / 2, (listTop + listBottom) / 2 - 4, GREY);
             return;
         }
 
@@ -436,7 +436,7 @@ public class ExplorerScreen extends Screen {
         }
     }
 
-    private void renderHeader(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderHeader(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int x = left + 4;
         int y = headerTop;
         switch (view.kind) {
@@ -444,14 +444,14 @@ public class ExplorerScreen extends Screen {
             case STRUCTURE -> renderStructureHeader(g, x, y);
             case PLAYERS -> {
                 long online = data.players.stream().filter(p -> isOnline(p)).count();
-                g.drawString(font, data.players.size() + " known players, " + online + " online", x, y + 3, GREY);
+                g.text(font, data.players.size() + " known players, " + online + " online", x, y + 3, GREY);
             }
             case STRUCTURES -> {
                 int claimed = 0;
                 for (int i = 0; i < data.structures.size(); i++) {
                     if (data.structures.get(i).inRegistry() && !data.discoverers.get(i).isEmpty()) claimed++;
                 }
-                g.drawString(font, data.registryCount + " structures, " + claimed + " found by someone ("
+                g.text(font, data.registryCount + " structures, " + claimed + " found by someone ("
                     + percent(claimed, data.registryCount) + ")", x, y + 3, GREY);
             }
             case LEADERBOARD -> {
@@ -462,23 +462,23 @@ public class ExplorerScreen extends Screen {
                 String scope = view.namespace == null ? "" : " in " + view.namespace;
                 String text = (rank > 0 ? "Your rank: #" + rank + " of " + ranked : "You are not ranked yet")
                     + scope + "  |  Server total: " + total + " discoveries";
-                g.drawString(font, fit(Component.literal(text), right - x - 4), x, y + 3, GREY);
+                g.text(font, fit(Component.literal(text), right - x - 4), x, y + 3, GREY);
             }
-            case RECENT -> g.drawString(font, "Latest first discoveries across the server", x, y + 3, GREY);
+            case RECENT -> g.text(font, "Latest first discoveries across the server", x, y + 3, GREY);
             default -> {}
         }
     }
 
-    private void renderDiscoveriesHeader(GuiGraphics g, int x, int y, int mouseX, int mouseY) {
+    private void renderDiscoveriesHeader(GuiGraphicsExtractor g, int x, int y, int mouseX, int mouseY) {
         UUID uuid = view.player;
         String name = data.name(uuid);
         boolean self = uuid.equals(data.viewer());
 
         PlayerHeads.draw(g, uuid, name, x, y + 2, 24);
         Component title = Component.literal(self ? "Your discoveries" : name + "'s discoveries").withColor(self ? WHITE : AQUA);
-        g.drawString(font, title, x + 30, y + 3, WHITE);
+        g.text(font, title, x + 30, y + 3, WHITE);
         if (PlayerHeads.isOnline(uuid)) {
-            g.drawString(font, "●", x + 32 + font.width(title), y + 3, GREEN);
+            g.text(font, "●", x + 32 + font.width(title), y + 3, GREEN);
         }
 
         int found = data.countFor(uuid, view.namespace);
@@ -489,15 +489,15 @@ public class ExplorerScreen extends Screen {
         bar(g, barX, barY, barW, 8, total == 0 ? 0 : (float) found / total, GREEN);
         String progress = found + " / " + total + " (" + percent(found, total) + ")"
             + (view.namespace != null ? " in " + view.namespace : "");
-        g.drawString(font, progress, barX + barW + 6, barY, WHITE);
+        g.text(font, progress, barX + barW + 6, barY, WHITE);
 
         int rank = data.rank(uuid, null);
         String rankText = rank > 0 ? "Rank #" + rank : "Unranked";
-        g.drawString(font, rankText, right - 4 - font.width(rankText), y + 3, GOLD);
+        g.text(font, rankText, right - 4 - font.width(rankText), y + 3, GOLD);
         int firsts = data.firstDiscoveries.getOrDefault(uuid, 0);
         if (firsts > 0) {
             String firstText = "★ First to find " + firsts;
-            g.drawString(font, firstText, right - 4 - font.width(firstText), y + 16, YELLOW);
+            g.text(font, firstText, right - 4 - font.width(firstText), y + 16, YELLOW);
         }
 
         // Per-mod breakdown when hovering the progress bar
@@ -513,41 +513,41 @@ public class ExplorerScreen extends Screen {
         }
     }
 
-    private void renderStructureHeader(GuiGraphics g, int x, int y) {
+    private void renderStructureHeader(GuiGraphicsExtractor g, int x, int y) {
         int idx = data.structureIndex.getOrDefault(view.structure, -1);
         if (idx < 0) {
-            g.drawString(font, view.structure.toString(), x, y + 2, WHITE);
-            g.drawString(font, "This structure is not known to the server.", x, y + 14, GREY);
+            g.text(font, view.structure.toString(), x, y + 2, WHITE);
+            g.text(font, "This structure is not known to the server.", x, y + 14, GREY);
             return;
         }
         StructureEntry s = data.structures.get(idx);
-        g.drawString(font, fit(s.name(), right - x - 4), x, y + 2, WHITE);
+        g.text(font, fit(s.name(), right - x - 4), x, y + 2, WHITE);
 
         String idLine = s.id().toString() + (s.inRegistry() ? "" : "  (no longer loaded)");
-        g.drawString(font, fit(Component.literal(idLine), right - x - 4), x, y + 13, DARK_GREY);
+        g.text(font, fit(Component.literal(idLine), right - x - 4), x, y + 13, DARK_GREY);
 
         int found = data.discoverers.get(idx).size();
         int players = data.players.size();
         Discovery mine = data.discovery(data.viewer(), idx);
         String line3 = "Found by " + found + " of " + players + " players (" + percent(found, players) + ")";
-        g.drawString(font, line3, x, y + 25, GREY);
+        g.text(font, line3, x, y + 25, GREY);
         int lx = x + font.width(line3) + 10;
         if (view.instancesMode) {
             String who = data.name(view.player);
             String text = "Instances for ";
-            g.drawString(font, text, lx, y + 25, GREY);
+            g.text(font, text, lx, y + 25, GREY);
             lx += font.width(text);
             PlayerHeads.draw(g, view.player, who, lx, y + 24, 10);
-            g.drawString(font, who, lx + 12, y + 25, AQUA);
+            g.text(font, who, lx + 12, y + 25, AQUA);
         } else if (mine != null) {
             String text = "✔ You found it" + (mine.firstFound() > 0 ? " on " + dateTime(mine.firstFound()) : "");
-            g.drawString(font, fit(Component.literal(text), right - lx - 4), lx, y + 25, GREEN);
+            g.text(font, fit(Component.literal(text), right - lx - 4), lx, y + 25, GREEN);
         } else {
-            g.drawString(font, "You have not found it yet", lx, y + 25, DARK_GREY);
+            g.text(font, "You have not found it yet", lx, y + 25, DARK_GREY);
         }
     }
 
-    private void bar(GuiGraphics g, int x, int y, int w, int h, float fraction, int color) {
+    private void bar(GuiGraphicsExtractor g, int x, int y, int w, int h, float fraction, int color) {
         if (w <= 2) return;
         g.fill(x, y, x + w, y + h, 0xFF000000);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF2E2E2E);
@@ -621,19 +621,19 @@ public class ExplorerScreen extends Screen {
         boolean first = d != null && isFirst(idx, target);
         return new Row() {
             @Override
-            public void render(GuiGraphics g, int x, int y, int w, int mx, int my, boolean hovered) {
+            public void render(GuiGraphicsExtractor g, int x, int y, int w, int mx, int my, boolean hovered) {
                 int ty = y + 6;
-                if (first) g.drawString(font, "★", x + 4, ty, GOLD);
+                if (first) g.text(font, "★", x + 4, ty, GOLD);
                 String right = d == null ? "Not found"
                     : (d.firstFound() > 0 ? dateShort(d.firstFound()) : "")
                       + (data.snapshot.trackInstances() && d.instanceCount() > 0 ? "   x" + d.instanceCount() : "");
                 int rw = font.width(right);
-                g.drawString(font, right, x + w - 4 - rw, ty, d == null ? DARK_GREY : GREY);
+                g.text(font, right, x + w - 4 - rw, ty, d == null ? DARK_GREY : GREY);
                 int nameMax = w - 16 - rw - 10;
                 if (d == null) {
-                    g.drawString(font, fit(Component.literal(s.name().getString()), nameMax), x + 14, ty, DARK_GREY);
+                    g.text(font, fit(Component.literal(s.name().getString()), nameMax), x + 14, ty, DARK_GREY);
                 } else {
-                    g.drawString(font, fit(s.name(), nameMax), x + 14, ty, WHITE);
+                    g.text(font, fit(s.name(), nameMax), x + 14, ty, WHITE);
                 }
             }
 
@@ -695,16 +695,16 @@ public class ExplorerScreen extends Screen {
         int total = data.registryCount;
         return new Row() {
             @Override
-            public void render(GuiGraphics g, int x, int y, int w, int mx, int my, boolean hovered) {
+            public void render(GuiGraphicsExtractor g, int x, int y, int w, int mx, int my, boolean hovered) {
                 int ty = y + 6;
                 PlayerHeads.draw(g, p.uuid(), p.name(), x + 4, y + 2, 16);
                 boolean self = p.uuid().equals(data.viewer());
-                g.drawString(font, p.name(), x + 26, ty, self ? GREEN : AQUA);
-                if (isOnline(p)) g.drawString(font, "●", x + 28 + font.width(p.name()), ty, GREEN);
+                g.text(font, p.name(), x + 26, ty, self ? GREEN : AQUA);
+                if (isOnline(p)) g.text(font, "●", x + 28 + font.width(p.name()), ty, GREEN);
 
                 String countText = count + " / " + total;
                 int cw = font.width(countText);
-                g.drawString(font, countText, x + w - 4 - cw, ty, WHITE);
+                g.text(font, countText, x + w - 4 - cw, ty, WHITE);
                 int colW = font.width(total + " / " + total); // fixed column so bars line up
                 int barW = 60;
                 int barX = x + w - 10 - colW - barW;
@@ -714,7 +714,7 @@ public class ExplorerScreen extends Screen {
                 String mid = rank > 0 ? "#" + rank : "";
                 long last = data.lastActivity(p.uuid());
                 if (last > 0 && w > 320) mid = ago(last) + "   " + mid;
-                g.drawString(font, mid, barX - 8 - font.width(mid), ty, GREY);
+                g.text(font, mid, barX - 8 - font.width(mid), ty, GREY);
             }
 
             @Override
@@ -770,20 +770,20 @@ public class ExplorerScreen extends Screen {
         boolean mine = data.discovery(data.viewer(), idx) != null;
         return new Row() {
             @Override
-            public void render(GuiGraphics g, int x, int y, int w, int mx, int my, boolean hovered) {
+            public void render(GuiGraphicsExtractor g, int x, int y, int w, int mx, int my, boolean hovered) {
                 int ty = y + 6;
-                if (mine) g.drawString(font, "✔", x + 4, ty, GREEN);
+                if (mine) g.text(font, "✔", x + 4, ty, GREEN);
                 String right = ds.isEmpty() ? "Unclaimed" : ds.size() + (ds.size() == 1 ? " player" : " players");
                 int rw = font.width(right);
                 int rx = x + w - 4 - rw;
-                g.drawString(font, right, rx, ty, ds.isEmpty() ? DARK_GREY : GREY);
+                g.text(font, right, rx, ty, ds.isEmpty() ? DARK_GREY : GREY);
                 int heads = Math.min(5, ds.size());
                 int hx = rx - 6 - heads * 9;
                 for (int i = 0; i < heads; i++) {
                     UUID u = ds.get(i);
                     PlayerHeads.draw(g, u, data.name(u), hx + i * 9, y + 5, 10);
                 }
-                g.drawString(font, fit(s.name(), hx - x - 20), x + 16, ty, WHITE);
+                g.text(font, fit(s.name(), hx - x - 20), x + 16, ty, WHITE);
             }
 
             @Override
@@ -826,17 +826,17 @@ public class ExplorerScreen extends Screen {
         int rankColor = rank == 1 ? GOLD : rank == 2 ? SILVER : rank == 3 ? BRONZE : GREY;
         return new Row() {
             @Override
-            public void render(GuiGraphics g, int x, int y, int w, int mx, int my, boolean hovered) {
+            public void render(GuiGraphicsExtractor g, int x, int y, int w, int mx, int my, boolean hovered) {
                 if (self) g.fill(x, y, x + w, y + ROW_H, ROW_SELF);
                 int ty = y + 6;
-                g.drawString(font, "#" + rank, x + 4, ty, rankColor);
+                g.text(font, "#" + rank, x + 4, ty, rankColor);
                 PlayerHeads.draw(g, p.uuid(), p.name(), x + 30, y + 2, 16);
-                g.drawString(font, p.name(), x + 52, ty, self ? GREEN : AQUA);
-                if (isOnline(p)) g.drawString(font, "●", x + 54 + font.width(p.name()), ty, GREEN);
+                g.text(font, p.name(), x + 52, ty, self ? GREEN : AQUA);
+                if (isOnline(p)) g.text(font, "●", x + 54 + font.width(p.name()), ty, GREEN);
 
                 String countText = count + " / " + total + " (" + percent(count, total) + ")";
                 int cw = font.width(countText);
-                g.drawString(font, countText, x + w - 4 - cw, ty, WHITE);
+                g.text(font, countText, x + w - 4 - cw, ty, WHITE);
                 int colW = font.width(total + " / " + total + " (100%)"); // fixed column so bars line up
                 int barW = Math.min(100, w / 4);
                 bar(g, x + w - 10 - colW - barW, y + 6, barW, 8, total == 0 ? 0 : (float) count / total, rank <= 3 ? rankColor : GREEN);
@@ -872,19 +872,19 @@ public class ExplorerScreen extends Screen {
         boolean first = isFirst(e.structure(), e.player());
         return new Row() {
             @Override
-            public void render(GuiGraphics g, int x, int y, int w, int mx, int my, boolean hovered) {
+            public void render(GuiGraphicsExtractor g, int x, int y, int w, int mx, int my, boolean hovered) {
                 int ty = y + 6;
                 PlayerHeads.draw(g, e.player(), name, x + 4, y + 2, 16);
-                g.drawString(font, name, x + 26, ty, AQUA);
+                g.text(font, name, x + 26, ty, AQUA);
                 int sx = x + 26 + font.width(name);
-                g.drawString(font, " found ", sx, ty, GREY);
+                g.text(font, " found ", sx, ty, GREY);
                 sx += font.width(" found ");
                 String when = ago(e.time());
                 int ww = font.width(when);
-                g.drawString(font, when, x + w - 4 - ww, ty, GREY);
+                g.text(font, when, x + w - 4 - ww, ty, GREY);
                 int starW = first ? 12 : 0;
-                g.drawString(font, fit(s.name(), x + w - 12 - ww - starW - sx), sx, ty, WHITE);
-                if (first) g.drawString(font, "★", x + w - 10 - ww - starW, ty, GOLD);
+                g.text(font, fit(s.name(), x + w - 12 - ww - starW - sx), sx, ty, WHITE);
+                if (first) g.text(font, "★", x + w - 10 - ww - starW, ty, GOLD);
             }
 
             @Override
@@ -930,23 +930,23 @@ public class ExplorerScreen extends Screen {
         String link = "[Instances]";
         return new Row() {
             @Override
-            public void render(GuiGraphics g, int x, int y, int w, int mx, int my, boolean hovered) {
+            public void render(GuiGraphicsExtractor g, int x, int y, int w, int mx, int my, boolean hovered) {
                 int ty = y + 6;
-                if (dated) g.drawString(font, ordinal(position), x + 4, ty, position == 1 ? GOLD : GREY);
+                if (dated) g.text(font, ordinal(position), x + 4, ty, position == 1 ? GOLD : GREY);
                 PlayerHeads.draw(g, uuid, name, x + 32, y + 2, 16);
-                g.drawString(font, name, x + 54, ty, uuid.equals(data.viewer()) ? GREEN : AQUA);
-                if (PlayerHeads.isOnline(uuid)) g.drawString(font, "●", x + 56 + font.width(name), ty, GREEN);
+                g.text(font, name, x + 54, ty, uuid.equals(data.viewer()) ? GREEN : AQUA);
+                if (PlayerHeads.isOnline(uuid)) g.text(font, "●", x + 56 + font.width(name), ty, GREEN);
 
                 int rx = x + w - 4;
                 if (showLink) {
                     int lw = font.width(link);
                     boolean over = hovered && mx >= rx - lw;
-                    g.drawString(font, link, rx - lw, ty, over ? WHITE : YELLOW);
+                    g.text(font, link, rx - lw, ty, over ? WHITE : YELLOW);
                     rx -= lw + 10;
                 }
                 String info = (dated ? dateTime(d.firstFound()) : "Date unknown")
                     + (d != null && data.snapshot.trackInstances() ? "   x" + d.instanceCount() : "");
-                g.drawString(font, info, rx - font.width(info), ty, GREY);
+                g.text(font, info, rx - font.width(info), ty, GREY);
             }
 
             @Override
@@ -1036,20 +1036,20 @@ public class ExplorerScreen extends Screen {
             }
 
             @Override
-            public void render(GuiGraphics g, int x, int y, int w, int mx, int my, boolean hovered) {
+            public void render(GuiGraphicsExtractor g, int x, int y, int w, int mx, int my, boolean hovered) {
                 int ty = y + 6;
-                g.drawString(font, "#" + number, x + 4, ty, GREY);
+                g.text(font, "#" + number, x + 4, ty, GREY);
                 String date = inst.timestamp() > 0 ? dateTime(inst.timestamp()) : "No date stored";
-                g.drawString(font, date, x + 34, ty, inst.timestamp() > 0 ? AQUA : DARK_GREY);
+                g.text(font, date, x + 34, ty, inst.timestamp() > 0 ? AQUA : DARK_GREY);
                 if (pos != null) {
                     String coords = "X " + pos.getX() + "   Y " + pos.getY() + "   Z " + pos.getZ();
-                    g.drawString(font, coords, x + 44 + font.width("00/00/0000 00:00"), ty, GREEN);
+                    g.text(font, coords, x + 44 + font.width("00/00/0000 00:00"), ty, GREEN);
                     int rel = mx - x;
                     int cs = copyStart(w);
-                    g.drawString(font, copy, x + cs, ty, hovered && rel >= cs && rel < cs + font.width(copy) ? WHITE : YELLOW);
+                    g.text(font, copy, x + cs, ty, hovered && rel >= cs && rel < cs + font.width(copy) ? WHITE : YELLOW);
                     if (op) {
                         int ts = tpStart(w);
-                        g.drawString(font, tp, x + ts, ty, hovered && rel >= ts ? WHITE : YELLOW);
+                        g.text(font, tp, x + ts, ty, hovered && rel >= ts ? WHITE : YELLOW);
                     }
                 }
             }
