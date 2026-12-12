@@ -24,7 +24,7 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -106,10 +106,10 @@ public class ExplorerScreen extends Screen {
     // --- Opening ---
 
     public static void open(Minecraft mc, ExplorerSnapshot snapshot, GuiTarget target) {
-        if (mc.screen instanceof ExplorerScreen screen) {
+        if (mc.gui.screen() instanceof ExplorerScreen screen) {
             screen.accept(snapshot, target);
         } else {
-            mc.setScreen(new ExplorerScreen(snapshot, target));
+            mc.gui.setScreen(new ExplorerScreen(snapshot, target));
         }
     }
 
@@ -1087,11 +1087,11 @@ public class ExplorerScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
-        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_4) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_4) {
             back();
             return true;
         }
-        if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
 
         int x = left + 2;
         int w = right - left - 4;
@@ -1125,20 +1125,20 @@ public class ExplorerScreen extends Screen {
                 onClose();
                 return true;
             }
-            if (event.key() == GLFW.GLFW_KEY_BACKSPACE && !history.isEmpty()) {
+            if (event.key() == InputConstants.KEY_BACKSPACE && !history.isEmpty()) {
                 back();
                 return true;
             }
         }
-        if (event.key() == GLFW.GLFW_KEY_F && (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0 && searchBox != null) {
+        if (event.key() == InputConstants.KEY_F && (event.modifiers() & InputConstants.MOD_CONTROL) != 0 && searchBox != null) {
             setFocused(searchBox);
             return true;
         }
-        if (event.key() == GLFW.GLFW_KEY_PAGE_UP) {
+        if (event.key() == InputConstants.KEY_PAGEUP) {
             changePage(-1);
             return true;
         }
-        if (event.key() == GLFW.GLFW_KEY_PAGE_DOWN) {
+        if (event.key() == InputConstants.KEY_PAGEDOWN) {
             changePage(1);
             return true;
         }
