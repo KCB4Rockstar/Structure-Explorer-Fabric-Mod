@@ -18,8 +18,37 @@ Primary command: `/explorer` - Alias: `/discoveries`
 | `/explorer instances <id> page? <n>` | Your recorded instances of a specific structure. Page is optional |
 | `/explorer here` | Show the info panel for the structure you are currently standing in |
 | `/explorer leaderboard page? <n>` | Top players ranked by discovery count. Page is optional |
-| `/explorer playerinstances <player> <id>` | **[OP]** View any player's instances |
+| `/explorer playerinstances <player> <id>` | **[OP]** View any player's instances. Non-OPs can use it too if `nonOpsCanViewOthersInstances` is enabled |
 | `/explorer reload` | **[OP]** Reload config and translations |
+
+---
+
+## 🖥 GUI *(v1.2.0 and up)*
+
+Starting with **v1.2.0**, players who also install Structure Explorer on their **client** get a full GUI instead of chat output. The mod still works as a server-only mod - players without it on their client keep getting the normal chat output, so installing it client-side is optional.
+
+**Opening it**
+- Run any `/explorer` command - it opens the GUI on the matching page instead of printing to chat (e.g. `/explorer leaderboard` opens the Leaderboard tab, `/explorer here` opens the structure you are standing in).
+- Press **K** (rebindable in Controls, under *Structure Explorer*) to open it any time.
+- Press **K** or **Esc** to close it.
+
+**Tabs**
+| Tab | What it shows |
+|---|---|
+| My Discoveries | Your discovered structures, a progress bar (hover it for a per-mod breakdown), your rank, and how many structures you were the first to find. Filter by Found / Missing / All, filter by mod, and sort by name, newest, oldest or most visits. |
+| Players | Every known player with their head, online status, rank, progress and last discovery. Click a player to see their discoveries. |
+| Structures | Every structure on the server, with a ✔ if you found it and the heads of who found it. Filter to structures you haven't found or nobody has found yet. |
+| Leaderboard | Players ranked by discoveries, with gold/silver/bronze for the top 3 and your own row highlighted. Can be filtered to a single mod. |
+| Recent | A feed of the latest first discoveries across the server, e.g. *Notch found Plains Village - 1h ago*. |
+
+**Structure page** - click any structure to see who discovered it, in order (1st, 2nd, 3rd...) with dates, or switch to **Instances** to see the coordinates and dates of each instance. Instances have a **[Copy]** button for the coordinates, and OPs also get a **[TP]** button. Viewing other players' instances follows the `nonOpsCanViewOthersInstances` config.
+
+**Other controls**
+- Search box (Ctrl+F) on every tab.
+- Pages: the `<` / `>` buttons, the mouse wheel, or Page Up / Page Down.
+- Back: the `<` button next to the search box, Backspace, or the mouse back button.
+- **Refresh** fetches the latest data from the server.
+- **Commands: GUI / Chat** - choose whether `/explorer` commands open the GUI or print to chat. Saved per player in `config/structure_explorer/client.json`.
 
 ---
 
@@ -33,6 +62,7 @@ Located at: `config/structure_explorer/structure_explorer.json`
 | `showNthDiscoverer` | `true` | Whether to show discoverer badges in chat notifications, e.g. `[First Discoverer!]` or `[3rd Discoverer]`. |
 | `useMonthDayYear` | `false` | Timestamp format. `false` = DD/MM/YYYY HH:MM:SS - `true` = MM/DD/YYYY HH:MM:SS |
 | `trackInstances` | `true` | Whether to record coordinates and timestamps for each structure instance visited. When `false`, only which structure *types* have been discovered is tracked. |
+| `nonOpsCanViewOthersInstances` | `false` | Whether non-OP players can view other players' instances (coordinates and dates) with `/explorer playerinstances` or in the GUI. OPs can always view them. Players can always view their own. |
 | `sounds.newDiscoverySound` | `true` | Plays sound effect for a new Discovery found. |
 | `sounds.newInstanceSound` | `true` | Plays sound effect for a new Instance found. |
 
