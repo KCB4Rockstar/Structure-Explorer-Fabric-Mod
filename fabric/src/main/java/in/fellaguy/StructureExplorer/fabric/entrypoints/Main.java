@@ -20,7 +20,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.PackType;
@@ -88,7 +88,7 @@ public class Main implements ModInitializer {
             tickCounter = 0;
 
             Registry<Structure> structureRegistry = server.registryAccess()
-                .lookupOrThrow(Registries.STRUCTURE);
+                .registryOrThrow(Registries.STRUCTURE);
             int total = structureRegistry.size();
             PlayerStructureData data = PlayerStructureData.get(server);
 
@@ -97,12 +97,12 @@ public class Main implements ModInitializer {
                 if (currentChunk.equals(lastCheckedChunk.get(player.getUUID()))) continue;
                 lastCheckedChunk.put(player.getUUID(), currentChunk);
 
-                List<StructureStart> starts = player.level()
+                List<StructureStart> starts = player.serverLevel()
                     .structureManager()
                     .startsForStructure(currentChunk, s -> true);
 
                 for (StructureStart start : starts) {
-                    Identifier key = structureRegistry.getKey(start.getStructure());
+                    ResourceLocation key = structureRegistry.getKey(start.getStructure());
                     if (key == null) continue;
                     if (!start.getBoundingBox().isInside(player.blockPosition())) continue;
 

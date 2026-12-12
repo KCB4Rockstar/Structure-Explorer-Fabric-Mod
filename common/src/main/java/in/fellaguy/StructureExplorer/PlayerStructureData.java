@@ -5,11 +5,13 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.resources.Identifier;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
 
 import java.time.Instant;
 import java.util.*;
@@ -40,21 +42,21 @@ public class PlayerStructureData extends SavedData {
     }
 
     // byPlayer: UUID -> (StructureID -> list of instances)
-    private final Map<UUID, Map<Identifier, List<StructureInstance>>> byPlayer;
+    private final Map<UUID, Map<ResourceLocation, List<StructureInstance>>> byPlayer;
     // byStructure: StructureID -> set of player UUIDs (rebuilt on load, not saved directly)
-    private final Map<Identifier, Set<UUID>> byStructure;
+    private final Map<ResourceLocation, Set<UUID>> byStructure;
 
     public PlayerStructureData() {
         this.byPlayer = new HashMap<>();
         this.byStructure = new HashMap<>();
     }
 
-    private PlayerStructureData(Map<UUID, Map<Identifier, List<StructureInstance>>> data) {
+    private PlayerStructureData(Map<UUID, Map<ResourceLocation, List<StructureInstance>>> data) {
         this.byPlayer = new HashMap<>();
         this.byStructure = new HashMap<>();
-        for (Map.Entry<UUID, Map<Identifier, List<StructureInstance>>> entry : data.entrySet()) {
-            Map<Identifier, List<StructureInstance>> inner = new HashMap<>();
-            for (Map.Entry<Identifier, List<StructureInstance>> e : entry.getValue().entrySet()) {
+        for (Map.Entry<UUID, Map<ResourceLocation, List<StructureInstance>>> entry : data.entrySet()) {
+            Map<ResourceLocation, List<StructureInstance>> inner = new HashMap<>();
+            for (Map.Entry<ResourceLocation, List<StructureInstance>> e : entry.getValue().entrySet()) {
                 inner.put(e.getKey(), new ArrayList<>(e.getValue()));
                 byStructure.computeIfAbsent(e.getKey(), k -> new HashSet<>()).add(entry.getKey());
             }
@@ -62,12 +64,12 @@ public class PlayerStructureData extends SavedData {
         }
     }
 
-    // Migrates old Set<Identifier> format - each structure gets an empty instance list
-    private static PlayerStructureData fromLegacy(Map<UUID, Set<Identifier>> legacy) {
-        Map<UUID, Map<Identifier, List<StructureInstance>>> converted = new HashMap<>();
-        for (Map.Entry<UUID, Set<Identifier>> entry : legacy.entrySet()) {
-            Map<Identifier, List<StructureInstance>> inner = new HashMap<>();
-            for (Identifier id : entry.getValue()) {
+    // Migrates old Set<ResourceLocation> format - each structure gets an empty instance list
+    private static PlayerStructureData fromLegacy(Map<UUID, Set<ResourceLocation>> legacy) {
+        Map<UUID, Map<ResourceLocation, List<StructureInstance>>> converted = new HashMap<>();
+        for (Map.Entry<UUID, Set<ResourceLocation>> entry : legacy.entrySet()) {
+            Map<ResourceLocation, List<StructureInstance>> inner = new HashMap<>();
+            for (ResourceLocation id : entry.getValue()) {
                 inner.put(id, new ArrayList<>());
             }
             converted.put(entry.getKey(), inner);
@@ -77,15 +79,15 @@ public class PlayerStructureData extends SavedData {
 
     // --- Codecs ---
 
-    private static final Codec<Map<Identifier, List<StructureInstance>>> INNER_CODEC =
-        Codec.unboundedMap(Identifier.CODEC, StructureInstance.CODEC.listOf());
+    private static final Codec<Map<ResourceLocation, List<StructureInstance>>> INNER_CODEC =
+        Codec.unboundedMap(ResourceLocation.CODEC, StructureInstance.CODEC.listOf());
 
-    private static final Codec<Map<UUID, Map<Identifier, List<StructureInstance>>>> NEW_MAP_CODEC =
+    private static final Codec<Map<UUID, Map<ResourceLocation, List<StructureInstance>>>> NEW_MAP_CODEC =
         Codec.unboundedMap(UUIDUtil.STRING_CODEC, INNER_CODEC);
 
-    private static final Codec<Map<UUID, Set<Identifier>>> OLD_MAP_CODEC =
+    private static final Codec<Map<UUID, Set<ResourceLocation>>> OLD_MAP_CODEC =
         Codec.unboundedMap(UUIDUtil.STRING_CODEC,
-            Identifier.CODEC.listOf().xmap(HashSet::new, List::copyOf));
+            ResourceLocation.CODEC.listOf().xmap(HashSet::new, List::copyOf));
 
     // Tries new format first; falls back to old format and migrates transparently
     private static final Codec<PlayerStructureData> CODEC =
@@ -94,45 +96,55 @@ public class PlayerStructureData extends SavedData {
             data -> Either.left(data.byPlayer)
         );
 
-    public static final SavedDataType<PlayerStructureData> TYPE = new SavedDataType<>(
-        "player_structure_data",
-        PlayerStructureData::new,
-        CODEC,
-        null
-    );
+    private static final String DATA_ID = "player_structure_data";
+    private static final String PLAYERS_KEY = "players";
+
+    @Override
+    public CompoundTag save(CompoundTag tag) {
+        CODEC.encodeStart(NbtOps.INSTANCE, this)
+            .result()
+            .ifPresent(encoded -> tag.put(PLAYERS_KEY, encoded));
+        return tag;
+    }
+
+    public static PlayerStructureData load(CompoundTag tag) {
+        Tag players = tag.get(PLAYERS_KEY);
+        if (players == null) return new PlayerStructureData();
+        return CODEC.parse(NbtOps.INSTANCE, players).result().orElseGet(PlayerStructureData::new);
+    }
 
     public static PlayerStructureData get(MinecraftServer server) {
         ServerLevel overworld = server.getLevel(ServerLevel.OVERWORLD);
-        return overworld.getDataStorage().computeIfAbsent(TYPE);
+        return overworld.getDataStorage().computeIfAbsent(PlayerStructureData::load, PlayerStructureData::new, DATA_ID);
     }
 
     // --- Query methods ---
 
-    public boolean hasDiscovered(UUID playerUuid, Identifier structureId) {
-        Map<Identifier, List<StructureInstance>> structures = byPlayer.get(playerUuid);
+    public boolean hasDiscovered(UUID playerUuid, ResourceLocation structureId) {
+        Map<ResourceLocation, List<StructureInstance>> structures = byPlayer.get(playerUuid);
         return structures != null && structures.containsKey(structureId);
     }
 
-    public boolean hasInstance(UUID playerUuid, Identifier structureId, BlockPos origin) {
-        Map<Identifier, List<StructureInstance>> structures = byPlayer.get(playerUuid);
+    public boolean hasInstance(UUID playerUuid, ResourceLocation structureId, BlockPos origin) {
+        Map<ResourceLocation, List<StructureInstance>> structures = byPlayer.get(playerUuid);
         if (structures == null) return false;
         List<StructureInstance> instances = structures.get(structureId);
         if (instances == null) return false;
         return instances.stream().anyMatch(i -> i.origin != null && i.origin.equals(origin));
     }
 
-    public Set<Identifier> getStructuresForPlayer(UUID playerUuid) {
-        Map<Identifier, List<StructureInstance>> structures = byPlayer.get(playerUuid);
+    public Set<ResourceLocation> getStructuresForPlayer(UUID playerUuid) {
+        Map<ResourceLocation, List<StructureInstance>> structures = byPlayer.get(playerUuid);
         if (structures == null) return Collections.emptySet();
         return Collections.unmodifiableSet(structures.keySet());
     }
 
-    public Set<UUID> getPlayersForStructure(Identifier structureId) {
+    public Set<UUID> getPlayersForStructure(ResourceLocation structureId) {
         return Collections.unmodifiableSet(byStructure.getOrDefault(structureId, Collections.emptySet()));
     }
 
-    public List<StructureInstance> getInstances(UUID playerUuid, Identifier structureId) {
-        Map<Identifier, List<StructureInstance>> structures = byPlayer.get(playerUuid);
+    public List<StructureInstance> getInstances(UUID playerUuid, ResourceLocation structureId) {
+        Map<ResourceLocation, List<StructureInstance>> structures = byPlayer.get(playerUuid);
         if (structures == null) return Collections.emptyList();
         return Collections.unmodifiableList(structures.getOrDefault(structureId, Collections.emptyList()));
     }
@@ -147,7 +159,7 @@ public class PlayerStructureData extends SavedData {
     // --- Mutation methods ---
 
     // Creates the key only (no instance) - used when trackInstances is disabled
-    public void addDiscoveryKey(UUID playerUuid, Identifier structureId) {
+    public void addDiscoveryKey(UUID playerUuid, ResourceLocation structureId) {
         byPlayer.computeIfAbsent(playerUuid, k -> new HashMap<>())
             .computeIfAbsent(structureId, k -> new ArrayList<>());
         byStructure.computeIfAbsent(structureId, k -> new HashSet<>()).add(playerUuid);
@@ -155,7 +167,7 @@ public class PlayerStructureData extends SavedData {
     }
 
     // Creates the key and adds the first instance - triggers the discovery announcement in caller
-    public void addDiscovery(UUID playerUuid, Identifier structureId, BlockPos origin, Instant timestamp) {
+    public void addDiscovery(UUID playerUuid, ResourceLocation structureId, BlockPos origin, Instant timestamp) {
         byPlayer.computeIfAbsent(playerUuid, k -> new HashMap<>())
             .computeIfAbsent(structureId, k -> new ArrayList<>())
             .add(new StructureInstance(origin, timestamp));
@@ -164,7 +176,7 @@ public class PlayerStructureData extends SavedData {
     }
 
     // Adds a new instance to an already-discovered structure - no announcement
-    public void addInstance(UUID playerUuid, Identifier structureId, BlockPos origin, Instant timestamp) {
+    public void addInstance(UUID playerUuid, ResourceLocation structureId, BlockPos origin, Instant timestamp) {
         byPlayer.computeIfAbsent(playerUuid, k -> new HashMap<>())
             .computeIfAbsent(structureId, k -> new ArrayList<>())
             .add(new StructureInstance(origin, timestamp));
@@ -172,8 +184,8 @@ public class PlayerStructureData extends SavedData {
     }
 
     // Backfills a timestamp on a known instance that was recorded without one
-    public void updateTimestamp(UUID playerUuid, Identifier structureId, BlockPos origin, Instant timestamp) {
-        Map<Identifier, List<StructureInstance>> structures = byPlayer.get(playerUuid);
+    public void updateTimestamp(UUID playerUuid, ResourceLocation structureId, BlockPos origin, Instant timestamp) {
+        Map<ResourceLocation, List<StructureInstance>> structures = byPlayer.get(playerUuid);
         if (structures == null) return;
         List<StructureInstance> instances = structures.get(structureId);
         if (instances == null) return;
@@ -187,8 +199,8 @@ public class PlayerStructureData extends SavedData {
         }
     }
 
-    public void remove(UUID playerUuid, Identifier structureId) {
-        Map<Identifier, List<StructureInstance>> structures = byPlayer.get(playerUuid);
+    public void remove(UUID playerUuid, ResourceLocation structureId) {
+        Map<ResourceLocation, List<StructureInstance>> structures = byPlayer.get(playerUuid);
         if (structures != null) {
             structures.remove(structureId);
             if (structures.isEmpty()) byPlayer.remove(playerUuid);

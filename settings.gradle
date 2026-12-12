@@ -12,4 +12,4 @@ plugins {
 
 rootProject.name = 'Structure Explorer'
 
-include 'common', 'fabric'
+include 'fabric'

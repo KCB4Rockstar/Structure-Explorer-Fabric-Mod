@@ -15,7 +15,7 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
@@ -45,7 +45,7 @@ public class SECommand {
     public static void createCommand(CommandDispatcher<CommandSourceStack> dispatcher, Runnable reloadConfig) {
         LiteralCommandNode<CommandSourceStack> visitsSource = dispatcher.register(
             Commands.literal("explorer")
-                .requires(Commands.hasPermission(Commands.LEVEL_ALL))
+                .requires(src -> src.hasPermission(0))
                 .executes(cs -> {
                     if (!cs.getSource().isPlayer()) {
                         cs.getSource().sendSuccess(() -> Component.literal("A player must run this command."), false);
@@ -72,7 +72,7 @@ public class SECommand {
                     .then(Commands.argument("structureId", StringArgumentType.string())
                         .executes(cs -> {
                             String structureIdStr = StringArgumentType.getString(cs, "structureId");
-                            Identifier structureId = Identifier.tryParse(structureIdStr);
+                            ResourceLocation structureId = ResourceLocation.tryParse(structureIdStr);
                             if (structureId == null) {
                                 cs.getSource().sendSuccess(() -> Component.literal("Invalid structure ID: " + structureIdStr), false);
                                 return 0;
@@ -127,7 +127,7 @@ public class SECommand {
 
                 // /explorer reload - OP only
                 .then(Commands.literal("reload")
-                    .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .requires(src -> src.hasPermission(2))
                     .executes(cs -> {
                         reloadConfig.run();
                         cs.getSource().sendSuccess(() -> Component.literal("Structure Explorer config reloaded.").withStyle(ChatFormatting.GREEN), false);
@@ -140,7 +140,7 @@ public class SECommand {
                     .then(Commands.argument("structureId", StringArgumentType.string())
                         .executes(cs -> {
                             String str = StringArgumentType.getString(cs, "structureId");
-                            Identifier structureId = Identifier.tryParse(str);
+                            ResourceLocation structureId = ResourceLocation.tryParse(str);
                             if (structureId == null) {
                                 cs.getSource().sendFailure(Component.literal("Invalid structure ID: " + str));
                                 return 0;
@@ -152,7 +152,7 @@ public class SECommand {
 
                 // /explorer playerinstances <player> <structureId> [page <n>] - OP: view any player's instances
                 .then(Commands.literal("playerinstances")
-                    .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .requires(src -> src.hasPermission(2))
                     .then(Commands.argument("player", StringArgumentType.string())
                         .suggests((cs, builder) -> {
                             PlayerNameCache.get(cs.getSource().getServer()).getAllNames()
@@ -168,7 +168,7 @@ public class SECommand {
                                     return 0;
                                 }
                                 String str = StringArgumentType.getString(cs, "structureId");
-                                Identifier structureId = Identifier.tryParse(str);
+                                ResourceLocation structureId = ResourceLocation.tryParse(str);
                                 if (structureId == null) return 0;
                                 return showAdminInstances(cs, uuid, name, structureId, 1);
                             })
@@ -182,7 +182,7 @@ public class SECommand {
                                             return 0;
                                         }
                                         String str = StringArgumentType.getString(cs, "structureId");
-                                        Identifier structureId = Identifier.tryParse(str);
+                                        ResourceLocation structureId = ResourceLocation.tryParse(str);
                                         if (structureId == null) return 0;
                                         return showAdminInstances(cs, uuid, name, structureId, IntegerArgumentType.getInteger(cs, "page"));
                                     })
@@ -212,7 +212,7 @@ public class SECommand {
                                 return 0;
                             }
                             String str = StringArgumentType.getString(cs, "structureId");
-                            Identifier structureId = Identifier.tryParse(str);
+                            ResourceLocation structureId = ResourceLocation.tryParse(str);
                             if (structureId == null) return 0;
                             return showInstances(cs, structureId, 1);
                         })
@@ -224,7 +224,7 @@ public class SECommand {
                                         return 0;
                                     }
                                     String str = StringArgumentType.getString(cs, "structureId");
-                                    Identifier structureId = Identifier.tryParse(str);
+                                    ResourceLocation structureId = ResourceLocation.tryParse(str);
                                     if (structureId == null) return 0;
                                     return showInstances(cs, structureId, IntegerArgumentType.getInteger(cs, "page"));
                                 })
@@ -239,9 +239,9 @@ public class SECommand {
 
     // --- Info panel ---
 
-    private static int showStructureInfo(CommandContext<CommandSourceStack> cs, Identifier structureId) {
+    private static int showStructureInfo(CommandContext<CommandSourceStack> cs, ResourceLocation structureId) {
         MutableComponent name = StructureTranslations.resolve(structureId)
-            .withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(Component.literal(structureId.toString()))));
+            .withStyle(style -> style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(structureId.toString()))));
         MutableComponent line1 = name
             .append(Component.literal(" | OPTIONS").withStyle(ChatFormatting.GRAY));
         cs.getSource().sendSuccess(() -> line1, false);
@@ -249,15 +249,15 @@ public class SECommand {
         MutableComponent showPlayers = Component.literal("[Show Players]")
             .withStyle(style -> style
                 .withColor(ChatFormatting.AQUA)
-                                .withClickEvent(new ClickEvent.RunCommand("/explorer structure \"" + structureId + "\""))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Show all players who discovered this structure")))
+                                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/explorer structure \"" + structureId + "\""))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Show all players who discovered this structure")))
             );
 
         MutableComponent showInstances = Component.literal(" [Show Instances]")
             .withStyle(style -> style
                 .withColor(ChatFormatting.YELLOW)
-                                .withClickEvent(new ClickEvent.RunCommand("/explorer instances \"" + structureId + "\""))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Show your instances of this structure")))
+                                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/explorer instances \"" + structureId + "\""))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Show your instances of this structure")))
             );
 
         cs.getSource().sendSuccess(() -> Component.empty().append(showPlayers).append(showInstances), false);
@@ -266,7 +266,7 @@ public class SECommand {
 
     // --- Instance list ---
 
-    private static int showInstances(CommandContext<CommandSourceStack> cs, Identifier structureId, int page) {
+    private static int showInstances(CommandContext<CommandSourceStack> cs, ResourceLocation structureId, int page) {
         ServerPlayer player = cs.getSource().getPlayer();
         MinecraftServer server = cs.getSource().getServer();
         PlayerStructureData data = PlayerStructureData.get(server);
@@ -308,7 +308,7 @@ public class SECommand {
         int startIndex = (page - 1) * ITEMS_PER_PAGE;
         int endIndex = Math.min(startIndex + ITEMS_PER_PAGE, totalInstances);
 
-        boolean isOp = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(cs.getSource());
+        boolean isOp = cs.getSource().hasPermission(2);
         for (int i = startIndex; i < endIndex; i++) {
             StructureInstance inst = instances.get(i);
             cs.getSource().sendSuccess(() -> instanceLine(inst, isOp), false);
@@ -321,8 +321,8 @@ public class SECommand {
         if (page > 1) {
             String prevCmd = "/explorer instances " + encodedId + " page " + (page - 1);
             footer.append(Component.literal("[Previous] ").withStyle(style -> style
-                .withColor(ChatFormatting.YELLOW)                .withClickEvent(new ClickEvent.RunCommand(prevCmd))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Go to page " + (page - 1))))));
+                .withColor(ChatFormatting.YELLOW)                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, prevCmd))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Go to page " + (page - 1))))));
         } else {
             footer.append(Component.literal("[Previous] ").withStyle(ChatFormatting.GRAY));
         }
@@ -332,8 +332,8 @@ public class SECommand {
         if (page < totalPages) {
             String nextCmd = "/explorer instances " + encodedId + " page " + (page + 1);
             footer.append(Component.literal("[Next]").withStyle(style -> style
-                .withColor(ChatFormatting.YELLOW)                .withClickEvent(new ClickEvent.RunCommand(nextCmd))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Go to page " + (page + 1))))));
+                .withColor(ChatFormatting.YELLOW)                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, nextCmd))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Go to page " + (page + 1))))));
         } else {
             footer.append(Component.literal("[Next]").withStyle(ChatFormatting.GRAY));
         }
@@ -359,8 +359,8 @@ public class SECommand {
             if (adminMode) {
                 String tpCmd = "/tp " + x + " " + y + " " + z;
                 coords = coords.withStyle(style -> style
-                    .withClickEvent(new ClickEvent.SuggestCommand(tpCmd))
-                    .withHoverEvent(new HoverEvent.ShowText(Component.literal(tpCmd)))
+                    .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, tpCmd))
+                    .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(tpCmd)))
                 );
             }
             line.append(coords);
@@ -369,7 +369,7 @@ public class SECommand {
         return line;
     }
 
-    private static int showAdminInstances(CommandContext<CommandSourceStack> cs, UUID targetUuid, String targetName, Identifier structureId, int page) {
+    private static int showAdminInstances(CommandContext<CommandSourceStack> cs, UUID targetUuid, String targetName, ResourceLocation structureId, int page) {
         MinecraftServer server = cs.getSource().getServer();
         PlayerStructureData data = PlayerStructureData.get(server);
 
@@ -421,8 +421,8 @@ public class SECommand {
         if (page > 1) {
             String prevCmd = "/explorer playerinstances " + encodedPlayer + " " + encodedId + " page " + (page - 1);
             footer.append(Component.literal("[Previous] ").withStyle(style -> style
-                .withColor(ChatFormatting.YELLOW)                .withClickEvent(new ClickEvent.RunCommand(prevCmd))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Go to page " + (page - 1))))));
+                .withColor(ChatFormatting.YELLOW)                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, prevCmd))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Go to page " + (page - 1))))));
         } else {
             footer.append(Component.literal("[Previous] ").withStyle(ChatFormatting.GRAY));
         }
@@ -432,8 +432,8 @@ public class SECommand {
         if (page < totalPages) {
             String nextCmd = "/explorer playerinstances " + encodedPlayer + " " + encodedId + " page " + (page + 1);
             footer.append(Component.literal("[Next]").withStyle(style -> style
-                .withColor(ChatFormatting.YELLOW)                .withClickEvent(new ClickEvent.RunCommand(nextCmd))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Go to page " + (page + 1))))));
+                .withColor(ChatFormatting.YELLOW)                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, nextCmd))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Go to page " + (page + 1))))));
         } else {
             footer.append(Component.literal("[Next]").withStyle(ChatFormatting.GRAY));
         }
@@ -450,7 +450,7 @@ public class SECommand {
 
     // --- Players for structure ---
 
-    private static int listPlayersForStructure(CommandContext<CommandSourceStack> cs, Identifier structureId) {
+    private static int listPlayersForStructure(CommandContext<CommandSourceStack> cs, ResourceLocation structureId) {
         MinecraftServer server = cs.getSource().getServer();
         Set<UUID> players = PlayerStructureData.get(server).getPlayersForStructure(structureId);
 
@@ -478,14 +478,14 @@ public class SECommand {
     // --- Paginated structure list ---
 
     private static int getTotalStructureCount(MinecraftServer server) {
-        return server.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE).size();
+        return server.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE).size();
     }
 
     private static int sendPaginatedStructures(CommandContext<CommandSourceStack> cs, UUID playerUuid, String playerName, int page) {
         MinecraftServer server = cs.getSource().getServer();
 
-        List<Identifier> structures = new ArrayList<>(PlayerStructureData.get(server).getStructuresForPlayer(playerUuid));
-        structures.sort(Comparator.comparing(Identifier::toString));
+        List<ResourceLocation> structures = new ArrayList<>(PlayerStructureData.get(server).getStructuresForPlayer(playerUuid));
+        structures.sort(Comparator.comparing(ResourceLocation::toString));
 
         if (structures.isEmpty()) {
             cs.getSource().sendSuccess(() -> Component.literal("No structures recorded for " + playerName + "."), false);
@@ -501,7 +501,7 @@ public class SECommand {
         }
 
         boolean isSelf = cs.getSource().isPlayer() && cs.getSource().getPlayer().getUUID().equals(playerUuid);
-        boolean isOp = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(cs.getSource());
+        boolean isOp = cs.getSource().hasPermission(2);
         String baseCommandPrefix = isSelf ? "/explorer page " : "/explorer player " + playerName + " page ";
 
         int total = getTotalStructureCount(server);
@@ -516,7 +516,7 @@ public class SECommand {
         int endIndex = Math.min(startIndex + ITEMS_PER_PAGE, totalItems);
 
         for (int i = startIndex; i < endIndex; i++) {
-            Identifier structureId = structures.get(i);
+            ResourceLocation structureId = structures.get(i);
             MutableComponent lineItem = Component.literal(" - ").withStyle(ChatFormatting.RESET)
                 .append(clickableStructure(structureId));
             if (isOp) {
@@ -524,8 +524,8 @@ public class SECommand {
                 lineItem.append(Component.literal(" [Show Instances]")
                     .withStyle(style -> style
                         .withColor(ChatFormatting.YELLOW)
-                        .withClickEvent(new ClickEvent.RunCommand(cmd))
-                        .withHoverEvent(new HoverEvent.ShowText(Component.literal("View " + playerName + "'s instances of this structure")))
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, cmd))
+                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("View " + playerName + "'s instances of this structure")))
                     )
                 );
             }
@@ -538,8 +538,8 @@ public class SECommand {
         if (page > 1) {
             String prevCommand = baseCommandPrefix + (page - 1);
             footer.append(Component.literal("[Previous] ").withStyle(style -> style
-                .withColor(ChatFormatting.YELLOW)                .withClickEvent(new ClickEvent.RunCommand(prevCommand))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Go to page " + (page - 1))))));
+                .withColor(ChatFormatting.YELLOW)                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, prevCommand))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Go to page " + (page - 1))))));
         } else {
             footer.append(Component.literal("[Previous] ").withStyle(ChatFormatting.GRAY));
         }
@@ -549,8 +549,8 @@ public class SECommand {
         if (page < totalPages) {
             String nextCommand = baseCommandPrefix + (page + 1);
             footer.append(Component.literal("[Next]").withStyle(style -> style
-                .withColor(ChatFormatting.YELLOW)                .withClickEvent(new ClickEvent.RunCommand(nextCommand))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Go to page " + (page + 1))))));
+                .withColor(ChatFormatting.YELLOW)                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, nextCommand))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Go to page " + (page + 1))))));
         } else {
             footer.append(Component.literal("[Next]").withStyle(ChatFormatting.GRAY));
         }
@@ -603,8 +603,8 @@ public class SECommand {
         if (page > 1) {
             String prevCommand = "/explorer leaderboard page " + (page - 1);
             footer.append(Component.literal("[Previous] ").withStyle(style -> style
-                .withColor(ChatFormatting.YELLOW)                .withClickEvent(new ClickEvent.RunCommand(prevCommand))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Go to page " + (page - 1))))));
+                .withColor(ChatFormatting.YELLOW)                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, prevCommand))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Go to page " + (page - 1))))));
         } else {
             footer.append(Component.literal("[Previous] ").withStyle(ChatFormatting.GRAY));
         }
@@ -614,8 +614,8 @@ public class SECommand {
         if (page < totalPages) {
             String nextCommand = "/explorer leaderboard page " + (page + 1);
             footer.append(Component.literal("[Next]").withStyle(style -> style
-                .withColor(ChatFormatting.YELLOW)                .withClickEvent(new ClickEvent.RunCommand(nextCommand))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Go to page " + (page + 1))))));
+                .withColor(ChatFormatting.YELLOW)                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, nextCommand))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Go to page " + (page + 1))))));
         } else {
             footer.append(Component.literal("[Next]").withStyle(ChatFormatting.GRAY));
         }
@@ -629,17 +629,17 @@ public class SECommand {
     private static int showHere(CommandContext<CommandSourceStack> cs) {
         ServerPlayer player = cs.getSource().getPlayer();
         Registry<Structure> structureRegistry = cs.getSource().getServer().registryAccess()
-            .lookupOrThrow(Registries.STRUCTURE);
+            .registryOrThrow(Registries.STRUCTURE);
 
         ChunkPos chunkPos = new ChunkPos(player.blockPosition());
-        java.util.List<StructureStart> starts = player.level()
+        java.util.List<StructureStart> starts = player.serverLevel()
             .structureManager()
             .startsForStructure(chunkPos, s -> true);
 
         boolean found = false;
         for (StructureStart start : starts) {
             if (!start.getBoundingBox().isInside(player.blockPosition())) continue;
-            Identifier key = structureRegistry.getKey(start.getStructure());
+            ResourceLocation key = structureRegistry.getKey(start.getStructure());
             if (key == null) continue;
             showStructureInfo(cs, key);
             found = true;
@@ -654,11 +654,11 @@ public class SECommand {
     // --- Shared ---
 
     // Clicking a structure name opens the info/options panel
-    public static MutableComponent clickableStructure(Identifier structureId) {
+    public static MutableComponent clickableStructure(ResourceLocation structureId) {
         return StructureTranslations.resolve(structureId)
             .withStyle(style -> style
-                .withClickEvent(new ClickEvent.RunCommand("/explorer info \"" + structureId + "\""))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click for options | " + structureId)))
+                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/explorer info \"" + structureId + "\""))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Click for options | " + structureId)))
             );
     }
 }

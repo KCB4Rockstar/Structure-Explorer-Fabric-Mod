@@ -23,10 +23,6 @@ dependencies {
         it.officialMojangMappings()
         it.parchment("org.parchmentmc.data:parchment-${project.parchment_minecraft_version}:${project.parchment_mappings_version}@zip")
     })
-    compileOnly(project(":common")) {
-        transitive = false
-    }
-
     modImplementation "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 }
@@ -87,7 +83,6 @@ loom {
         "${mod_id}" {
             // Tell Loom about each source set used by your mod here. This ensures that your mod's classes are properly transformed by Loader.
             sourceSet sourceSets.main
-            sourceSet project(":common").sourceSets.main
         }
     }
 
@@ -127,18 +122,5 @@ loom {
     }
 }
 
-tasks.named("compileJava", JavaCompile) {
-    source(project(":common").sourceSets.main.allJava)
-}
-
-tasks.named("javadoc", Javadoc).configure {
-    source(project(":common").sourceSets.main.allJava)
-}
-
-tasks.named("sourcesJar", Jar) {
-    from(project(":common").sourceSets.main.allSource)
-}
-
-processResources {
-    from project(":common").sourceSets.main.resources
-}
+sourceSets.main.java.srcDir("../common/src/main/java")
+sourceSets.main.resources.srcDir("../common/src/main/resources")

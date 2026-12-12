@@ -8,7 +8,7 @@ import in.fellaguy.StructureExplorer.translations.StructureTranslations;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 import java.io.*;
@@ -19,10 +19,10 @@ import java.util.Map;
 import java.util.Optional;
 
 public class TranslationLoader implements SimpleSynchronousResourceReloadListener {
-    public static final Identifier ID = Identifier.tryParse("structureexplorer:structure_translations");
+    public static final ResourceLocation ID = ResourceLocation.tryParse("structureexplorer:structure_translations");
 
     @Override
-    public Identifier getFabricId() {
+    public ResourceLocation getFabricId() {
         return ID;
     }
 

@@ -2,10 +2,12 @@ package in.fellaguy.StructureExplorer;
 
 import com.mojang.serialization.Codec;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -32,16 +34,26 @@ public class PlayerNameCache extends SavedData {
     private static final Codec<PlayerNameCache> CODEC =
         MAP_CODEC.xmap(PlayerNameCache::new, c -> c.uuidToName);
 
-    public static final SavedDataType<PlayerNameCache> TYPE = new SavedDataType<>(
-        "player_name_cache",
-        PlayerNameCache::new,
-        CODEC,
-        null
-    );
+    private static final String DATA_ID = "player_name_cache";
+    private static final String NAMES_KEY = "names";
+
+    @Override
+    public CompoundTag save(CompoundTag tag) {
+        CODEC.encodeStart(NbtOps.INSTANCE, this)
+            .result()
+            .ifPresent(encoded -> tag.put(NAMES_KEY, encoded));
+        return tag;
+    }
+
+    public static PlayerNameCache load(CompoundTag tag) {
+        Tag names = tag.get(NAMES_KEY);
+        if (names == null) return new PlayerNameCache();
+        return CODEC.parse(NbtOps.INSTANCE, names).result().orElseGet(PlayerNameCache::new);
+    }
 
     public static PlayerNameCache get(MinecraftServer server) {
         ServerLevel overworld = server.getLevel(ServerLevel.OVERWORLD);
-        return overworld.getDataStorage().computeIfAbsent(TYPE);
+        return overworld.getDataStorage().computeIfAbsent(PlayerNameCache::load, PlayerNameCache::new, DATA_ID);
     }
 
     // Call this on join and on any command interaction

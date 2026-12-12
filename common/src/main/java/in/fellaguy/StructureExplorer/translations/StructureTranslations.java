@@ -6,7 +6,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -26,7 +26,7 @@ public class StructureTranslations {
     }
 
     // Returns a styled component for the structure - no click/hover events (caller applies those)
-    public static MutableComponent resolve(Identifier structureId) {
+    public static MutableComponent resolve(ResourceLocation structureId) {
         String namespace = structureId.getNamespace();
         String path = structureId.getPath();
 
