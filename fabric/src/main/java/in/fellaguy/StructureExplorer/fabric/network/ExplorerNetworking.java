@@ -26,16 +26,18 @@ public final class ExplorerNetworking {
 
     // Minimum ticks between snapshot requests from one player (snapshots can be large)
     private static final int REQUEST_COOLDOWN_TICKS = 10;
+    private static final int MAX_SNAPSHOT_BYTES = 16 * 1024 * 1024;
 
     private static final Set<UUID> guiPlayers = new HashSet<>();
     private static final Map<UUID, Integer> lastRequestTick = new HashMap<>();
 
     public static void init() {
-        PayloadTypeRegistry.playS2C().register(OpenScreen.TYPE, OpenScreen.CODEC);
-        PayloadTypeRegistry.playS2C().register(Instances.TYPE, Instances.CODEC);
-        PayloadTypeRegistry.playC2S().register(RequestScreen.TYPE, RequestScreen.CODEC);
-        PayloadTypeRegistry.playC2S().register(RequestInstances.TYPE, RequestInstances.CODEC);
-        PayloadTypeRegistry.playC2S().register(ClientPrefs.TYPE, ClientPrefs.CODEC);
+        // Snapshots can exceed the normal 1 MiB packet limit on big servers; Fabric splits large payloads
+        PayloadTypeRegistry.clientboundPlay().registerLarge(OpenScreen.TYPE, OpenScreen.CODEC, MAX_SNAPSHOT_BYTES);
+        PayloadTypeRegistry.clientboundPlay().register(Instances.TYPE, Instances.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(RequestScreen.TYPE, RequestScreen.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(RequestInstances.TYPE, RequestInstances.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(ClientPrefs.TYPE, ClientPrefs.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(ClientPrefs.TYPE, (payload, context) -> {
             UUID uuid = context.player().getUUID();

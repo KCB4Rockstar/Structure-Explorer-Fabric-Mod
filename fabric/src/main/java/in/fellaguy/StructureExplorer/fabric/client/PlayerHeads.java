@@ -1,8 +1,8 @@
 package in.fellaguy.StructureExplorer.fabric.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -40,7 +40,7 @@ public final class PlayerHeads {
         return mc.playerSkinRenderCache().getOrDefault(profile).playerSkin();
     }
 
-    public static void draw(GuiGraphics graphics, UUID uuid, String name, int x, int y, int size) {
-        PlayerFaceRenderer.draw(graphics, skin(uuid, name), x, y, size);
+    public static void draw(GuiGraphicsExtractor graphics, UUID uuid, String name, int x, int y, int size) {
+        PlayerFaceExtractor.extractRenderState(graphics, skin(uuid, name), x, y, size);
     }
 }
