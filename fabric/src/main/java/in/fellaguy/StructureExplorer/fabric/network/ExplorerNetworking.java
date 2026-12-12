@@ -54,8 +54,8 @@ public final class ExplorerNetworking {
 
         ServerPlayNetworking.registerGlobalReceiver(RequestInstances.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();
-            // Coordinates of other players' structures are OP-only, same as /explorer playerinstances
-            if (!player.getUUID().equals(payload.player()) && !ExplorerGui.isOp(player)) return;
+            // Same rule as /explorer playerinstances: OPs, or everyone if the server config allows it
+            if (!player.getUUID().equals(payload.player()) && !ExplorerGui.canViewOthersInstances(player)) return;
             PlayerStructureData data = PlayerStructureData.get(context.server());
             ServerPlayNetworking.send(player, new Instances(
                 payload.player(),

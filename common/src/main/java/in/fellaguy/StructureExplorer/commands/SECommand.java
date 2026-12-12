@@ -132,6 +132,11 @@ public class SECommand {
                     .requires(src -> src.hasPermission(2))
                     .executes(cs -> {
                         reloadConfig.run();
+                        // Re-send command trees so /explorer playerinstances appears/disappears for non-OPs
+                        MinecraftServer server = cs.getSource().getServer();
+                        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                            server.getCommands().sendCommands(p);
+                        }
                         cs.getSource().sendSuccess(() -> Component.literal("Structure Explorer config reloaded.").withStyle(ChatFormatting.GREEN), false);
                         return 1;
                     })
@@ -154,7 +159,7 @@ public class SECommand {
 
                 // /explorer playerinstances <player> <structureId> [page <n>] - OP: view any player's instances
                 .then(Commands.literal("playerinstances")
-                    .requires(src -> src.hasPermission(2))
+                    .requires(SECommand::canViewOthersInstances)
                     .then(Commands.argument("player", StringArgumentType.string())
                         .suggests((cs, builder) -> {
                             PlayerNameCache.get(cs.getSource().getServer()).getAllNames()
@@ -413,9 +418,10 @@ public class SECommand {
         int startIndex = (page - 1) * ITEMS_PER_PAGE;
         int endIndex = Math.min(startIndex + ITEMS_PER_PAGE, totalInstances);
 
+        boolean isOp = cs.getSource().hasPermission(2);
         for (int i = startIndex; i < endIndex; i++) {
             StructureInstance inst = instances.get(i);
-            cs.getSource().sendSuccess(() -> instanceLine(inst, true), false);
+            cs.getSource().sendSuccess(() -> instanceLine(inst, isOp), false);
         }
 
 
@@ -526,7 +532,7 @@ public class SECommand {
             ResourceLocation structureId = structures.get(i);
             MutableComponent lineItem = Component.literal(" - ").withStyle(ChatFormatting.RESET)
                 .append(clickableStructure(structureId));
-            if (isOp) {
+            if (isOp || StructureExplorer.nonOpsCanViewOthersInstances) {
                 String cmd = "/explorer playerinstances \"" + playerName + "\" \"" + structureId + "\"";
                 lineItem.append(Component.literal(" [Show Instances]")
                     .withStyle(style -> style
@@ -662,6 +668,12 @@ public class SECommand {
     }
 
     // --- Shared ---
+
+    // OPs can always view other players' instances; non-OPs only if the server config allows it
+    public static boolean canViewOthersInstances(CommandSourceStack source) {
+        return StructureExplorer.nonOpsCanViewOthersInstances
+            || source.hasPermission(2);
+    }
 
     // Clicking a structure name opens the info/options panel
     public static MutableComponent clickableStructure(ResourceLocation structureId) {
