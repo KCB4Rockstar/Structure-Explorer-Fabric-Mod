@@ -72,6 +72,11 @@ public class PlayerNameCache extends SavedData {
         return Collections.unmodifiableCollection(uuidToName.values());
     }
 
+    // Returns all known player UUIDs
+    public Collection<UUID> getAllUUIDs() {
+        return Collections.unmodifiableCollection(uuidToName.keySet());
+    }
+
     // Looks up a UUID by player name, case-insensitive
     public UUID resolveUUID(String name) {
         for (Map.Entry<UUID, String> entry : uuidToName.entrySet()) {
