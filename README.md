@@ -21,6 +21,8 @@ Primary command: `/explorer` - Alias: `/discoveries`
 | `/explorer playerinstances <player> <id>` | **[OP]** View any player's instances. Non-OPs can use it too if `nonOpsCanViewOthersInstances` is enabled |
 | `/explorer reload` | **[OP]** Reload config and translations |
 
+> **Note (Minecraft 26.4):** structure IDs contain a `:`, so on 26.4 they must be wrapped in quotes when typed, e.g. `/explorer structure "minecraft:igloo"`. Clickable links in chat already include the quotes, and the GUI is not affected.
+
 ---
 
 ## 🖥 GUI *(v1.2.0 and up)*
@@ -49,6 +51,8 @@ Starting with **v1.2.0**, players who also install Structure Explorer on their *
 - Back: the `<` button next to the search box, Backspace, or the mouse back button.
 - **Refresh** fetches the latest data from the server.
 - **Commands: GUI / Chat** - choose whether `/explorer` commands open the GUI or print to chat. Saved per player in `config/structure_explorer/client.json`.
+
+> **Note (Minecraft 1.20.1):** 1.20.1 can't split large packets, so the GUI's data has to fit in a single 1 MiB packet. This is only a concern for very large servers (roughly a few thousand players with many discoveries each). If the data is too big, commands fall back to the normal chat output and the K key shows a message instead of opening the GUI. Newer versions don't have this limit.
 
 ---
 
