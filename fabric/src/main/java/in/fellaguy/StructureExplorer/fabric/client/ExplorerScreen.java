@@ -106,10 +106,10 @@ public class ExplorerScreen extends Screen {
     // --- Opening ---
 
     public static void open(Minecraft mc, ExplorerSnapshot snapshot, GuiTarget target) {
-        if (mc.screen instanceof ExplorerScreen screen) {
+        if (mc.gui.screen() instanceof ExplorerScreen screen) {
             screen.accept(snapshot, target);
         } else {
-            mc.setScreen(new ExplorerScreen(snapshot, target));
+            mc.gui.setScreen(new ExplorerScreen(snapshot, target));
         }
     }
 

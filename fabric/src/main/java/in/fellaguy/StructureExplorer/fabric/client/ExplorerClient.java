@@ -38,7 +38,7 @@ public class ExplorerClient implements ClientModInitializer {
             ExplorerScreen.open(context.client(), payload.snapshot(), payload.target()));
 
         ClientPlayNetworking.registerGlobalReceiver(Instances.TYPE, (payload, context) -> {
-            if (context.client().screen instanceof ExplorerScreen screen) {
+            if (context.client().gui.screen() instanceof ExplorerScreen screen) {
                 screen.acceptInstances(payload);
             }
         });
