@@ -26,6 +26,8 @@ import in.fellaguy.StructureExplorer.PlayerStructureData;
 import in.fellaguy.StructureExplorer.PlayerStructureData.StructureInstance;
 import in.fellaguy.StructureExplorer.PlayerNameCache;
 import in.fellaguy.StructureExplorer.StructureExplorer;
+import in.fellaguy.StructureExplorer.network.ExplorerGui;
+import in.fellaguy.StructureExplorer.network.GuiTarget;
 import in.fellaguy.StructureExplorer.translations.StructureTranslations;
 
 import java.time.Instant;
@@ -240,6 +242,7 @@ public class SECommand {
     // --- Info panel ---
 
     private static int showStructureInfo(CommandContext<CommandSourceStack> cs, Identifier structureId) {
+        if (ExplorerGui.tryOpen(cs.getSource(), GuiTarget.structure(structureId))) return 1;
         MutableComponent name = StructureTranslations.resolve(structureId)
             .withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(Component.literal(structureId.toString()))));
         MutableComponent line1 = name
@@ -268,6 +271,7 @@ public class SECommand {
 
     private static int showInstances(CommandContext<CommandSourceStack> cs, Identifier structureId, int page) {
         ServerPlayer player = cs.getSource().getPlayer();
+        if (ExplorerGui.tryOpen(cs.getSource(), GuiTarget.instances(player.getUUID(), structureId))) return 1;
         MinecraftServer server = cs.getSource().getServer();
         PlayerStructureData data = PlayerStructureData.get(server);
 
@@ -370,6 +374,7 @@ public class SECommand {
     }
 
     private static int showAdminInstances(CommandContext<CommandSourceStack> cs, UUID targetUuid, String targetName, Identifier structureId, int page) {
+        if (ExplorerGui.tryOpen(cs.getSource(), GuiTarget.instances(targetUuid, structureId))) return 1;
         MinecraftServer server = cs.getSource().getServer();
         PlayerStructureData data = PlayerStructureData.get(server);
 
@@ -451,6 +456,7 @@ public class SECommand {
     // --- Players for structure ---
 
     private static int listPlayersForStructure(CommandContext<CommandSourceStack> cs, Identifier structureId) {
+        if (ExplorerGui.tryOpen(cs.getSource(), GuiTarget.structure(structureId))) return 1;
         MinecraftServer server = cs.getSource().getServer();
         Set<UUID> players = PlayerStructureData.get(server).getPlayersForStructure(structureId);
 
@@ -482,6 +488,7 @@ public class SECommand {
     }
 
     private static int sendPaginatedStructures(CommandContext<CommandSourceStack> cs, UUID playerUuid, String playerName, int page) {
+        if (ExplorerGui.tryOpen(cs.getSource(), GuiTarget.discoveries(playerUuid))) return 1;
         MinecraftServer server = cs.getSource().getServer();
 
         List<Identifier> structures = new ArrayList<>(PlayerStructureData.get(server).getStructuresForPlayer(playerUuid));
@@ -562,6 +569,7 @@ public class SECommand {
     // --- Leaderboard ---
 
     private static int sendLeaderboard(CommandContext<CommandSourceStack> cs, int page) {
+        if (ExplorerGui.tryOpen(cs.getSource(), GuiTarget.of(GuiTarget.Kind.LEADERBOARD))) return 1;
         MinecraftServer server = cs.getSource().getServer();
         PlayerNameCache nameCache = PlayerNameCache.get(server);
         List<Map.Entry<UUID, Integer>> leaderboard = PlayerStructureData.get(server).getLeaderboard();
@@ -641,8 +649,10 @@ public class SECommand {
             if (!start.getBoundingBox().isInside(player.blockPosition())) continue;
             Identifier key = structureRegistry.getKey(start.getStructure());
             if (key == null) continue;
-            showStructureInfo(cs, key);
             found = true;
+            // The GUI shows one structure at a time (the first one); chat lists them all
+            if (ExplorerGui.tryOpen(cs.getSource(), GuiTarget.structure(key))) break;
+            showStructureInfo(cs, key);
         }
 
         if (!found) {

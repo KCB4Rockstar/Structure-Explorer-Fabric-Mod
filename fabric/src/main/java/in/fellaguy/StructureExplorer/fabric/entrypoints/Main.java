@@ -6,6 +6,7 @@ import in.fellaguy.StructureExplorer.PlayerNameCache;
 import in.fellaguy.StructureExplorer.PlayerStructureData;
 import in.fellaguy.StructureExplorer.fabric.ModConfig;
 import in.fellaguy.StructureExplorer.fabric.TranslationLoader;
+import in.fellaguy.StructureExplorer.fabric.network.ExplorerNetworking;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -65,6 +66,7 @@ public class Main implements ModInitializer {
         loadConfig();
         StructureExplorer.init();
         ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(new TranslationLoader());
+        ExplorerNetworking.init();
 
         CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, dedicated) ->
             SECommand.createCommand(dispatcher, () -> loadConfig()));
