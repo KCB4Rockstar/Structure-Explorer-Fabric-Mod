@@ -1,0 +1,85 @@
+package in.fellaguy.StructureExplorer.fabric.network;
+
+import in.fellaguy.StructureExplorer.PlayerStructureData;
+import in.fellaguy.StructureExplorer.network.ExplorerGui;
+import in.fellaguy.StructureExplorer.network.ExplorerPayloads.ClientPrefs;
+import in.fellaguy.StructureExplorer.network.ExplorerPayloads.Instances;
+import in.fellaguy.StructureExplorer.network.ExplorerPayloads.OpenScreen;
+import in.fellaguy.StructureExplorer.network.ExplorerPayloads.RequestInstances;
+import in.fellaguy.StructureExplorer.network.ExplorerPayloads.RequestScreen;
+import in.fellaguy.StructureExplorer.network.GuiTarget;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+// Server side of the client GUI. Clients that have the mod send ClientPrefs on join;
+// only those players get the GUI instead of chat output.
+public final class ExplorerNetworking {
+    private ExplorerNetworking() {}
+
+    // Minimum ticks between snapshot requests from one player (snapshots can be large)
+    private static final int REQUEST_COOLDOWN_TICKS = 10;
+
+    private static final Set<UUID> guiPlayers = new HashSet<>();
+    private static final Map<UUID, Integer> lastRequestTick = new HashMap<>();
+
+    public static void init() {
+        PayloadTypeRegistry.playS2C().register(OpenScreen.TYPE, OpenScreen.CODEC);
+        PayloadTypeRegistry.playS2C().register(Instances.TYPE, Instances.CODEC);
+        PayloadTypeRegistry.playC2S().register(RequestScreen.TYPE, RequestScreen.CODEC);
+        PayloadTypeRegistry.playC2S().register(RequestInstances.TYPE, RequestInstances.CODEC);
+        PayloadTypeRegistry.playC2S().register(ClientPrefs.TYPE, ClientPrefs.CODEC);
+
+        ServerPlayNetworking.registerGlobalReceiver(ClientPrefs.TYPE, (payload, context) -> {
+            UUID uuid = context.player().getUUID();
+            if (payload.openGuiForCommands()) guiPlayers.add(uuid);
+            else guiPlayers.remove(uuid);
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(RequestScreen.TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            int now = context.server().getTickCount();
+            Integer last = lastRequestTick.get(player.getUUID());
+            if (last != null && now - last < REQUEST_COOLDOWN_TICKS) return;
+            lastRequestTick.put(player.getUUID(), now);
+            sendScreen(player, payload.target());
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(RequestInstances.TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            // Coordinates of other players' structures are OP-only, same as /explorer playerinstances
+            if (!player.getUUID().equals(payload.player()) && !ExplorerGui.isOp(player)) return;
+            PlayerStructureData data = PlayerStructureData.get(context.server());
+            ServerPlayNetworking.send(player, new Instances(
+                payload.player(),
+                payload.structure(),
+                ExplorerGui.toInstanceData(data.getInstances(payload.player(), payload.structure()))
+            ));
+        });
+
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            guiPlayers.remove(handler.player.getUUID());
+            lastRequestTick.remove(handler.player.getUUID());
+        });
+
+        ExplorerGui.setOpener((player, target) -> {
+            if (!guiPlayers.contains(player.getUUID())) return false;
+            if (!ServerPlayNetworking.canSend(player, OpenScreen.TYPE)) return false;
+            sendScreen(player, target);
+            return true;
+        });
+    }
+
+    private static void sendScreen(ServerPlayer player, GuiTarget target) {
+        if (!ServerPlayNetworking.canSend(player, OpenScreen.TYPE)) return;
+        ServerPlayNetworking.send(player, new OpenScreen(
+            ExplorerGui.buildSnapshot(player.level().getServer(), player), target));
+    }
+}

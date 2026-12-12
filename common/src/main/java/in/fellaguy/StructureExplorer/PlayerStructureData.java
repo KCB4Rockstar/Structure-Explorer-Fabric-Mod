@@ -127,6 +127,10 @@ public class PlayerStructureData extends SavedData {
         return Collections.unmodifiableSet(structures.keySet());
     }
 
+    public Set<UUID> getAllPlayers() {
+        return Collections.unmodifiableSet(byPlayer.keySet());
+    }
+
     public Set<UUID> getPlayersForStructure(Identifier structureId) {
         return Collections.unmodifiableSet(byStructure.getOrDefault(structureId, Collections.emptySet()));
     }
