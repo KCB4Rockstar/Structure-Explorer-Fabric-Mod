@@ -149,8 +149,8 @@ public class Main implements ModInitializer {
                         if (!data.hasInstance(player.getUUID(), key, origin)) {
                             data.addInstance(player.getUUID(), key, origin, now);
                             if (ModConfig.get().sounds.newInstanceSound) {
-                                playSound(player, Holder.direct(SoundEvents.UI_TOAST_IN), 1.0f, 0.93f);
-                                delayedSounds.add(new DelayedSound(5, player.getUUID(), Holder.direct(SoundEvents.UI_TOAST_OUT), 1.0f, 1.36f));
+                                playSound(player, SoundEvents.UI_TOAST_IN, 1.0f, 0.93f);
+                                delayedSounds.add(new DelayedSound(5, player.getUUID(), SoundEvents.UI_TOAST_OUT, 1.0f, 1.36f));
                             }
                         } else {
                             data.updateTimestamp(player.getUUID(), key, origin, now);

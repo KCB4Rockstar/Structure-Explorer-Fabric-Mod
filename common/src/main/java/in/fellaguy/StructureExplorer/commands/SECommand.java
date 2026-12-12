@@ -18,6 +18,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
@@ -40,12 +42,14 @@ import java.util.UUID;
 import java.util.Map;
 
 public class SECommand {
+    private static final PermissionCheck GAMEMASTER = new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER);
+
     private static final int ITEMS_PER_PAGE = 8;
 
     public static void createCommand(CommandDispatcher<CommandSourceStack> dispatcher, Runnable reloadConfig) {
         LiteralCommandNode<CommandSourceStack> visitsSource = dispatcher.register(
             Commands.literal("explorer")
-                .requires(Commands.hasPermission(Commands.LEVEL_ALL))
+                .requires(Commands.hasPermission(PermissionCheck.AlwaysPass.INSTANCE))
                 .executes(cs -> {
                     if (!cs.getSource().isPlayer()) {
                         cs.getSource().sendSuccess(() -> Component.literal("A player must run this command."), false);
@@ -127,7 +131,7 @@ public class SECommand {
 
                 // /explorer reload - OP only
                 .then(Commands.literal("reload")
-                    .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .requires(Commands.hasPermission(GAMEMASTER))
                     .executes(cs -> {
                         reloadConfig.run();
                         cs.getSource().sendSuccess(() -> Component.literal("Structure Explorer config reloaded.").withStyle(ChatFormatting.GREEN), false);
@@ -152,7 +156,7 @@ public class SECommand {
 
                 // /explorer playerinstances <player> <structureId> [page <n>] - OP: view any player's instances
                 .then(Commands.literal("playerinstances")
-                    .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .requires(Commands.hasPermission(GAMEMASTER))
                     .then(Commands.argument("player", StringArgumentType.string())
                         .suggests((cs, builder) -> {
                             PlayerNameCache.get(cs.getSource().getServer()).getAllNames()
@@ -308,7 +312,7 @@ public class SECommand {
         int startIndex = (page - 1) * ITEMS_PER_PAGE;
         int endIndex = Math.min(startIndex + ITEMS_PER_PAGE, totalInstances);
 
-        boolean isOp = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(cs.getSource());
+        boolean isOp = Commands.hasPermission(GAMEMASTER).test(cs.getSource());
         for (int i = startIndex; i < endIndex; i++) {
             StructureInstance inst = instances.get(i);
             cs.getSource().sendSuccess(() -> instanceLine(inst, isOp), false);
@@ -501,7 +505,7 @@ public class SECommand {
         }
 
         boolean isSelf = cs.getSource().isPlayer() && cs.getSource().getPlayer().getUUID().equals(playerUuid);
-        boolean isOp = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(cs.getSource());
+        boolean isOp = Commands.hasPermission(GAMEMASTER).test(cs.getSource());
         String baseCommandPrefix = isSelf ? "/explorer page " : "/explorer player " + playerName + " page ";
 
         int total = getTotalStructureCount(server);
