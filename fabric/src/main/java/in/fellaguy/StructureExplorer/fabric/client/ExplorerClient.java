@@ -18,7 +18,6 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.UUID;
 
@@ -32,13 +31,13 @@ public class ExplorerClient implements ClientModInitializer {
         KeyMapping.Category category = KeyMapping.Category.register(
             Identifier.fromNamespaceAndPath(StructureExplorer.MODID, "main"));
         openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-            "key.structureexplorer.open", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, category));
+            "key.structureexplorer.open", InputConstants.KEY_K, category));
 
         ClientPlayNetworking.registerGlobalReceiver(OpenScreen.TYPE, (payload, context) ->
             ExplorerScreen.open(context.client(), payload.snapshot(), payload.target()));
 
         ClientPlayNetworking.registerGlobalReceiver(Instances.TYPE, (payload, context) -> {
-            if (context.client().screen instanceof ExplorerScreen screen) {
+            if (context.client().gui.screen() instanceof ExplorerScreen screen) {
                 screen.acceptInstances(payload);
             }
         });
