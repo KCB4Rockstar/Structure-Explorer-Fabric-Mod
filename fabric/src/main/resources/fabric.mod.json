@@ -20,6 +20,9 @@
   "entrypoints": {
     "main": [
       "in.fellaguy.StructureExplorer.fabric.entrypoints.Main"
+    ],
+    "client": [
+      "in.fellaguy.StructureExplorer.fabric.client.ExplorerClient"
     ]
   },
   "mixins": [],
