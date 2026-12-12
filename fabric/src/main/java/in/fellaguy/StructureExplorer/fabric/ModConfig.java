@@ -13,6 +13,7 @@ public class ModConfig {
     public boolean showNthDiscoverer = true;
     public boolean useMonthDayYear = false;
     public boolean trackInstances = true;
+    public boolean nonOpsCanViewOthersInstances = false;
     public Sounds sounds = new Sounds();
 
     public static class Sounds {

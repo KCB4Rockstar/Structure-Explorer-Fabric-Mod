@@ -919,7 +919,7 @@ public class ExplorerScreen extends Screen {
     }
 
     private boolean canViewInstances(UUID uuid) {
-        return data.snapshot.trackInstances() && (data.isOp() || uuid.equals(data.viewer()));
+        return data.snapshot.trackInstances() && (data.snapshot.viewerSeesAllInstances() || uuid.equals(data.viewer()));
     }
 
     private Row discovererRow(int idx, UUID uuid, int position) {
@@ -989,8 +989,8 @@ public class ExplorerScreen extends Screen {
             emptyMessage = Component.literal("Instance tracking is disabled on this server.");
             return;
         }
-        if (!self && !data.isOp()) {
-            emptyMessage = Component.literal("Only operators can view other players' instances.");
+        if (!self && !data.snapshot.viewerSeesAllInstances()) {
+            emptyMessage = Component.literal("Only operators can view other players' instances on this server.");
             return;
         }
 

@@ -13,10 +13,11 @@ import java.util.UUID;
 // Everything the client GUI needs, sent in one packet when the GUI opens or refreshes.
 // Structures are referenced by their index in `structures` to keep the packet small.
 // Coordinates are only included for the viewer's own instances; other players' instances
-// are requested on demand (and only granted to OPs).
+// are requested on demand (granted to OPs, or to everyone if the server config allows it).
 public record ExplorerSnapshot(
     UUID viewer,
     boolean viewerIsOp,
+    boolean viewerSeesAllInstances,
     boolean trackInstances,
     boolean monthDayYear,
     List<StructureEntry> structures,
@@ -52,6 +53,7 @@ public record ExplorerSnapshot(
     public void write(RegistryFriendlyByteBuf buf) {
         buf.writeUUID(viewer);
         buf.writeBoolean(viewerIsOp);
+        buf.writeBoolean(viewerSeesAllInstances);
         buf.writeBoolean(trackInstances);
         buf.writeBoolean(monthDayYear);
 
@@ -86,6 +88,7 @@ public record ExplorerSnapshot(
     public static ExplorerSnapshot read(RegistryFriendlyByteBuf buf) {
         UUID viewer = buf.readUUID();
         boolean isOp = buf.readBoolean();
+        boolean seesAll = buf.readBoolean();
         boolean track = buf.readBoolean();
         boolean mdy = buf.readBoolean();
 
@@ -125,6 +128,6 @@ public record ExplorerSnapshot(
             groups.add(new InstanceGroup(structure, list));
         }
 
-        return new ExplorerSnapshot(viewer, isOp, track, mdy, structures, players, groups);
+        return new ExplorerSnapshot(viewer, isOp, seesAll, track, mdy, structures, players, groups);
     }
 }
