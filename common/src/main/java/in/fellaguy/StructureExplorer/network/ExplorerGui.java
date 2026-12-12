@@ -16,6 +16,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.Permissions;
 
 import java.util.*;
 import java.util.function.BiPredicate;
@@ -39,7 +41,12 @@ public final class ExplorerGui {
     }
 
     public static boolean isOp(ServerPlayer player) {
-        return Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(player.createCommandSourceStack());
+        return Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)).test(player.createCommandSourceStack());
+    }
+
+    // OPs always; non-OPs only when nonOpsCanViewOthersInstances is enabled in the server config
+    public static boolean canViewOthersInstances(ServerPlayer player) {
+        return StructureExplorer.nonOpsCanViewOthersInstances || isOp(player);
     }
 
     public static List<InstanceData> toInstanceData(List<StructureInstance> instances) {
@@ -106,6 +113,7 @@ public final class ExplorerGui {
         return new ExplorerSnapshot(
             viewer.getUUID(),
             isOp(viewer),
+            canViewOthersInstances(viewer),
             StructureExplorer.trackInstances,
             StructureExplorer.useMonthDayYear,
             structures,
