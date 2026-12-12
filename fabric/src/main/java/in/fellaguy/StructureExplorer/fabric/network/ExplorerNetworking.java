@@ -26,12 +26,14 @@ public final class ExplorerNetworking {
 
     // Minimum ticks between snapshot requests from one player (snapshots can be large)
     private static final int REQUEST_COOLDOWN_TICKS = 10;
+    private static final int MAX_SNAPSHOT_BYTES = 16 * 1024 * 1024;
 
     private static final Set<UUID> guiPlayers = new HashSet<>();
     private static final Map<UUID, Integer> lastRequestTick = new HashMap<>();
 
     public static void init() {
-        PayloadTypeRegistry.playS2C().register(OpenScreen.TYPE, OpenScreen.CODEC);
+        // Snapshots can exceed the normal 1 MiB packet limit on big servers; Fabric splits large payloads
+        PayloadTypeRegistry.playS2C().registerLarge(OpenScreen.TYPE, OpenScreen.CODEC, MAX_SNAPSHOT_BYTES);
         PayloadTypeRegistry.playS2C().register(Instances.TYPE, Instances.CODEC);
         PayloadTypeRegistry.playC2S().register(RequestScreen.TYPE, RequestScreen.CODEC);
         PayloadTypeRegistry.playC2S().register(RequestInstances.TYPE, RequestInstances.CODEC);
