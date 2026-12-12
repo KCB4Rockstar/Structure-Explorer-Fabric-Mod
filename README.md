@@ -21,7 +21,7 @@ Primary command: `/explorer` - Alias: `/discoveries`
 | `/explorer playerinstances <player> <id>` | **[OP]** View any player's instances. Non-OPs can use it too if `nonOpsCanViewOthersInstances` is enabled |
 | `/explorer reload` | **[OP]** Reload config and translations |
 
-> **Note (Minecraft 26.4):** structure IDs contain a `:`, so on 26.4 they must be wrapped in quotes when typed, e.g. `/explorer structure "minecraft:igloo"`. Clickable links in chat already include the quotes, and the GUI is not affected.
+> **Note:** a full structure ID contains a `:`, so it must be wrapped in quotes when typed, e.g. `/explorer structure "mymod:tower"`. Vanilla structures can be typed without the namespace and need no quotes, e.g. `/explorer structure igloo`. Clickable links in chat already include the quotes, and the GUI is not affected.
 
 ---
 
