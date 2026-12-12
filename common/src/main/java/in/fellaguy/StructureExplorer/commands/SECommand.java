@@ -8,6 +8,10 @@ import com.mojang.brigadier.tree.LiteralCommandNode;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -159,7 +163,7 @@ public class SECommand {
 
                 // /explorer playerinstances <player> <structureId> [page <n>] - OP: view any player's instances
                 .then(Commands.literal("playerinstances")
-                    .requires(SECommand::canViewOthersInstances)
+                    .requires(Commands.hasPermission(VIEW_OTHERS_INSTANCES))
                     .then(Commands.argument("player", StringArgumentType.string())
                         .suggests((cs, builder) -> {
                             PlayerNameCache.get(cs.getSource().getServer()).getAllNames()
@@ -671,9 +675,25 @@ public class SECommand {
 
     // OPs can always view other players' instances; non-OPs only if the server config allows it
     public static boolean canViewOthersInstances(CommandSourceStack source) {
-        return StructureExplorer.nonOpsCanViewOthersInstances
-            || Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source);
+        return Commands.hasPermission(VIEW_OTHERS_INSTANCES).test(source);
     }
+
+    // A permission check (not a lambda) so Fabric accepts it in requires(); reads the config live,
+    // so /explorer reload can toggle it without restarting the server
+    private static final PermissionCheck VIEW_OTHERS_INSTANCES = new PermissionCheck() {
+        private final MapCodec<PermissionCheck> codec = MapCodec.unit(this);
+
+        @Override
+        public boolean check(PermissionSet permissions) {
+            return StructureExplorer.nonOpsCanViewOthersInstances
+                || permissions.hasPermission(Permissions.COMMANDS_GAMEMASTER);
+        }
+
+        @Override
+        public MapCodec<? extends PermissionCheck> codec() {
+            return codec;
+        }
+    };
 
     // Clicking a structure name opens the info/options panel
     public static MutableComponent clickableStructure(Identifier structureId) {
