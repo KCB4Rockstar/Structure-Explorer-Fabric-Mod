@@ -1026,6 +1026,7 @@ public class ExplorerScreen extends Screen {
     private Row instanceRow(InstanceData inst, int number) {
         BlockPos pos = inst.origin();
         boolean op = data.isOp();
+        String share = "[Share]";
         String copy = "[Copy]";
         String tp = "[TP]";
         return new Row() {
@@ -1035,6 +1036,15 @@ public class ExplorerScreen extends Screen {
 
             int tpStart(int w) {
                 return w - 4 - font.width(tp);
+            }
+
+            int shareStart(int w) {
+                return copyStart(w) - 8 - font.width(share);
+            }
+
+            boolean overShare(int relX, int w) {
+                int ss = shareStart(w);
+                return relX >= ss && relX < ss + font.width(share);
             }
 
             @Override
@@ -1047,6 +1057,7 @@ public class ExplorerScreen extends Screen {
                     String coords = "X " + pos.getX() + "   Y " + pos.getY() + "   Z " + pos.getZ();
                     g.text(font, coords, x + 44 + font.width("00/00/0000 00:00"), ty, GREEN);
                     int rel = mx - x;
+                    g.text(font, share, x + shareStart(w), ty, hovered && overShare(rel, w) ? WHITE : YELLOW);
                     int cs = copyStart(w);
                     g.text(font, copy, x + cs, ty, hovered && rel >= cs && rel < cs + font.width(copy) ? WHITE : YELLOW);
                     if (op) {
@@ -1060,7 +1071,9 @@ public class ExplorerScreen extends Screen {
             public void click(int relX, int w) {
                 if (pos == null) return;
                 int cs = copyStart(w);
-                if (relX >= cs && relX < cs + font.width(copy)) {
+                if (overShare(relX, w)) {
+                    shareInstance(pos);
+                } else if (relX >= cs && relX < cs + font.width(copy)) {
                     minecraft.keyboardHandler.setClipboard(pos.getX() + " " + pos.getY() + " " + pos.getZ());
                     setStatus("Copied " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
                 } else if (op && relX >= tpStart(w) && minecraft.getConnection() != null) {
@@ -1072,6 +1085,9 @@ public class ExplorerScreen extends Screen {
             @Override
             public List<Component> tooltip(int relX, int w) {
                 if (pos == null) return null;
+                if (overShare(relX, w)) {
+                    return List.of(Component.literal("Post this location in chat").withColor(YELLOW));
+                }
                 int cs = copyStart(w);
                 if (relX >= cs && relX < cs + font.width(copy)) {
                     return List.of(Component.literal("Copy coordinates to clipboard").withColor(YELLOW));
@@ -1161,6 +1177,29 @@ public class ExplorerScreen extends Screen {
     private void setStatus(String text) {
         status = text;
         statusUntil = System.currentTimeMillis() + 2500;
+    }
+
+    // Asks the server to post the instance in chat with clickable coordinates. Servers without
+    // share support get a plain chat message instead. Short cooldown against double clicks.
+    private long lastShare;
+
+    private void shareInstance(BlockPos pos) {
+        if (minecraft.getConnection() == null) return;
+        long now = System.currentTimeMillis();
+        if (now - lastShare < 3000) {
+            setStatus("Wait a moment before sharing again");
+            return;
+        }
+        lastShare = now;
+        UUID owner = view.player != null ? view.player : data.viewer();
+        if (ExplorerClient.shareInstance(owner, view.structure, pos)) {
+            setStatus("Shared in chat");
+            return;
+        }
+        int idx = data.structureIndex.getOrDefault(view.structure, -1);
+        String name = idx >= 0 ? data.structures.get(idx).name().getString() : view.structure.toString();
+        minecraft.getConnection().sendChat(name + " at X " + pos.getX() + ", Y " + pos.getY() + ", Z " + pos.getZ());
+        setStatus("Shared in chat");
     }
 
     private boolean isOnline(PlayerEntry p) {
