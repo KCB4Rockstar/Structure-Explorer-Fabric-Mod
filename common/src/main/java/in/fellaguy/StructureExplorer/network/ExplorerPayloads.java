@@ -2,6 +2,7 @@ package in.fellaguy.StructureExplorer.network;
 
 import in.fellaguy.StructureExplorer.StructureExplorer;
 import in.fellaguy.StructureExplorer.network.ExplorerSnapshot.InstanceData;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
@@ -76,6 +77,21 @@ public final class ExplorerPayloads {
 
         public static RequestInstances read(FriendlyByteBuf buf) {
             return new RequestInstances(buf.readUUID(), buf.readResourceLocation());
+        }
+    }
+
+    // C2S: client asks the server to post one of a player's instances in chat
+    public record ShareInstance(UUID player, ResourceLocation structure, BlockPos pos) {
+        public static final ResourceLocation ID = id("share_instance");
+
+        public void write(FriendlyByteBuf buf) {
+            buf.writeUUID(player);
+            buf.writeResourceLocation(structure);
+            buf.writeBlockPos(pos);
+        }
+
+        public static ShareInstance read(FriendlyByteBuf buf) {
+            return new ShareInstance(buf.readUUID(), buf.readResourceLocation(), buf.readBlockPos());
         }
     }
 

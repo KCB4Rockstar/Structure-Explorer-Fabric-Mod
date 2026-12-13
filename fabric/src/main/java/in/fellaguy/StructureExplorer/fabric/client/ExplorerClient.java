@@ -7,6 +7,7 @@ import in.fellaguy.StructureExplorer.network.ExplorerPayloads.Instances;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.OpenScreen;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.RequestInstances;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.RequestScreen;
+import in.fellaguy.StructureExplorer.network.ExplorerPayloads.ShareInstance;
 import in.fellaguy.StructureExplorer.network.GuiTarget;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -16,6 +17,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.network.chat.Component;
@@ -81,6 +83,13 @@ public class ExplorerClient implements ClientModInitializer {
 
     public static void requestInstances(UUID player, ResourceLocation structure) {
         send(RequestInstances.ID, buf -> new RequestInstances(player, structure).write(buf));
+    }
+
+    // Returns false if the server does not support sharing (older or missing Structure Explorer)
+    public static boolean shareInstance(UUID player, ResourceLocation structure, BlockPos pos) {
+        if (!ClientPlayNetworking.canSend(ShareInstance.ID)) return false;
+        send(ShareInstance.ID, buf -> new ShareInstance(player, structure, pos).write(buf));
+        return true;
     }
 
     private static void send(ResourceLocation channel, java.util.function.Consumer<FriendlyByteBuf> writer) {
