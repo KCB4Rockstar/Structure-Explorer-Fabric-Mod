@@ -10,6 +10,13 @@ import in.fellaguy.StructureExplorer.network.ExplorerSnapshot.InstanceGroup;
 import in.fellaguy.StructureExplorer.network.ExplorerSnapshot.PlayerEntry;
 import in.fellaguy.StructureExplorer.network.ExplorerSnapshot.StructureEntry;
 import in.fellaguy.StructureExplorer.translations.StructureTranslations;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.Registries;
@@ -45,6 +52,45 @@ public final class ExplorerGui {
     // OPs always; non-OPs only when nonOpsCanViewOthersInstances is enabled in the server config
     public static boolean canViewOthersInstances(ServerPlayer player) {
         return StructureExplorer.nonOpsCanViewOthersInstances || isOp(player);
+    }
+
+    // Sends "<sharer> shared [<owner>'s] <structure> at [x, y, z]" to everyone. The coordinates are
+    // click-to-teleport for OPs and click-to-copy for everyone else.
+    public static void broadcastShare(MinecraftServer server, ServerPlayer sharer, UUID owner, Identifier structure, BlockPos pos) {
+        Component forOps = shareMessage(server, sharer, owner, structure, pos, true);
+        Component forOthers = shareMessage(server, sharer, owner, structure, pos, false);
+        server.sendSystemMessage(forOps);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            p.sendSystemMessage(isOp(p) ? forOps : forOthers);
+        }
+    }
+
+    private static Component shareMessage(MinecraftServer server, ServerPlayer sharer, UUID owner, Identifier structure, BlockPos pos, boolean teleport) {
+        MutableComponent msg = Component.empty()
+            .append(sharer.getDisplayName())
+            .append(Component.literal(" shared ").withStyle(ChatFormatting.GRAY));
+        if (!owner.equals(sharer.getUUID())) {
+            String ownerName = PlayerNameCache.get(server).resolveName(owner);
+            msg.append(Component.literal(ownerName + "'s ").withStyle(ChatFormatting.AQUA));
+        }
+        msg.append(StructureTranslations.resolve(structure).withStyle(style -> style
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal(structure.toString())))))
+            .append(Component.literal(" at ").withStyle(ChatFormatting.GRAY))
+            .append(coordinates(pos, teleport));
+        return msg;
+    }
+
+    // Styled like the coordinates in vanilla /locate. teleport=true: click suggests a /tp command,
+    // otherwise click copies "x y z" to the clipboard.
+    public static MutableComponent coordinates(BlockPos pos, boolean teleport) {
+        String xyz = pos.getX() + " " + pos.getY() + " " + pos.getZ();
+        ClickEvent click = teleport ? new ClickEvent.SuggestCommand("/tp @s " + xyz) : new ClickEvent.CopyToClipboard(xyz);
+        Component hover = Component.translatable(teleport ? "chat.coordinates.tooltip" : "chat.copy.click");
+        return ComponentUtils.wrapInSquareBrackets(Component.translatable("chat.coordinates", pos.getX(), pos.getY(), pos.getZ()))
+            .withStyle(style -> style
+                .withColor(ChatFormatting.GREEN)
+                .withClickEvent(click)
+                .withHoverEvent(new HoverEvent.ShowText(hover)));
     }
 
     public static List<InstanceData> toInstanceData(List<StructureInstance> instances) {
