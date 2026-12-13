@@ -7,6 +7,7 @@ import in.fellaguy.StructureExplorer.network.ExplorerPayloads.Instances;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.OpenScreen;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.RequestInstances;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.RequestScreen;
+import in.fellaguy.StructureExplorer.network.ExplorerPayloads.ShareInstance;
 import in.fellaguy.StructureExplorer.network.GuiTarget;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -26,10 +27,13 @@ public final class ExplorerNetworking {
 
     // Minimum ticks between snapshot requests from one player (snapshots can be large)
     private static final int REQUEST_COOLDOWN_TICKS = 10;
+    // Minimum ticks between shared instance messages from one player
+    private static final int SHARE_COOLDOWN_TICKS = 60;
     private static final int MAX_SNAPSHOT_BYTES = 16 * 1024 * 1024;
 
     private static final Set<UUID> guiPlayers = new HashSet<>();
     private static final Map<UUID, Integer> lastRequestTick = new HashMap<>();
+    private static final Map<UUID, Integer> lastShareTick = new HashMap<>();
 
     public static void init() {
         // Snapshots can exceed the normal 1 MiB packet limit on big servers; Fabric splits large payloads
@@ -37,6 +41,7 @@ public final class ExplorerNetworking {
         PayloadTypeRegistry.playS2C().register(Instances.TYPE, Instances.CODEC);
         PayloadTypeRegistry.playC2S().register(RequestScreen.TYPE, RequestScreen.CODEC);
         PayloadTypeRegistry.playC2S().register(RequestInstances.TYPE, RequestInstances.CODEC);
+        PayloadTypeRegistry.playC2S().register(ShareInstance.TYPE, ShareInstance.CODEC);
         PayloadTypeRegistry.playC2S().register(ClientPrefs.TYPE, ClientPrefs.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(ClientPrefs.TYPE, (payload, context) -> {
@@ -66,9 +71,23 @@ public final class ExplorerNetworking {
             ));
         });
 
+        ServerPlayNetworking.registerGlobalReceiver(ShareInstance.TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            var server = context.server();
+            // Only instances the player could see in the GUI, and only ones that are really recorded
+            if (!player.getUUID().equals(payload.player()) && !ExplorerGui.canViewOthersInstances(player)) return;
+            if (!PlayerStructureData.get(server).hasInstance(payload.player(), payload.structure(), payload.pos())) return;
+            int now = server.getTickCount();
+            Integer last = lastShareTick.get(player.getUUID());
+            if (last != null && now - last < SHARE_COOLDOWN_TICKS) return;
+            lastShareTick.put(player.getUUID(), now);
+            ExplorerGui.broadcastShare(server, player, payload.player(), payload.structure(), payload.pos());
+        });
+
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             guiPlayers.remove(handler.player.getUUID());
             lastRequestTick.remove(handler.player.getUUID());
+            lastShareTick.remove(handler.player.getUUID());
         });
 
         ExplorerGui.setOpener((player, target) -> {
