@@ -5,6 +5,7 @@ import in.fellaguy.StructureExplorer.network.ExplorerSnapshot.InstanceData;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
@@ -90,6 +91,22 @@ public final class ExplorerPayloads {
 
         @Override
         public Type<RequestInstances> type() {
+            return TYPE;
+        }
+    }
+
+    // C2S: client asks the server to post one of a player's instances in chat
+    public record ShareInstance(UUID player, Identifier structure, BlockPos pos) implements CustomPacketPayload {
+        public static final Type<ShareInstance> TYPE = payloadType("share_instance");
+        public static final StreamCodec<RegistryFriendlyByteBuf, ShareInstance> CODEC =
+            StreamCodec.ofMember((p, buf) -> {
+                buf.writeUUID(p.player);
+                buf.writeIdentifier(p.structure);
+                buf.writeBlockPos(p.pos);
+            }, buf -> new ShareInstance(buf.readUUID(), buf.readIdentifier(), buf.readBlockPos()));
+
+        @Override
+        public Type<ShareInstance> type() {
             return TYPE;
         }
     }
