@@ -13,6 +13,7 @@ import in.fellaguy.StructureExplorer.translations.StructureTranslations;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
@@ -22,6 +23,9 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 
 import java.util.*;
 import java.util.function.BiPredicate;
@@ -42,6 +46,21 @@ public final class ExplorerGui {
         ServerPlayer player = source.getPlayer();
         if (player == null) return false;
         return opener.test(player, target);
+    }
+
+    // Structures whose bounds contain the player. Used by /explorer here and the GUI's location banner.
+    public static List<ResourceLocation> structuresAt(ServerPlayer player) {
+        Registry<Structure> registry = player.getServer().registryAccess().registryOrThrow(Registries.STRUCTURE);
+        List<ResourceLocation> out = new ArrayList<>();
+        List<StructureStart> starts = player.serverLevel()
+            .structureManager()
+            .startsForStructure(new ChunkPos(player.blockPosition()), s -> true);
+        for (StructureStart start : starts) {
+            if (!start.getBoundingBox().isInside(player.blockPosition())) continue;
+            ResourceLocation key = registry.getKey(start.getStructure());
+            if (key != null && !out.contains(key)) out.add(key);
+        }
+        return out;
     }
 
     public static boolean isOp(ServerPlayer player) {

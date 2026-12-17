@@ -53,6 +53,23 @@ public final class ExplorerPayloads {
         }
     }
 
+    // S2C: structures the player is currently inside (same check as /explorer here), sent before each snapshot
+    public record Location(List<ResourceLocation> structures) {
+        public static final ResourceLocation ID = id("location");
+
+        public void write(FriendlyByteBuf buf) {
+            buf.writeVarInt(structures.size());
+            for (ResourceLocation s : structures) buf.writeResourceLocation(s);
+        }
+
+        public static Location read(FriendlyByteBuf buf) {
+            int n = buf.readVarInt();
+            List<ResourceLocation> list = new ArrayList<>(n);
+            for (int i = 0; i < n; i++) list.add(buf.readResourceLocation());
+            return new Location(list);
+        }
+    }
+
     // C2S: client asks for a snapshot (keybind, refresh button)
     public record RequestScreen(GuiTarget target) {
         public static final ResourceLocation ID = id("request_screen");

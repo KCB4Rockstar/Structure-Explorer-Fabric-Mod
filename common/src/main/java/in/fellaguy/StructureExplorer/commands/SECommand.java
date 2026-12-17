@@ -13,14 +13,9 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.levelgen.structure.Structure;
-import net.minecraft.world.level.levelgen.structure.StructureStart;
 
 import in.fellaguy.StructureExplorer.PlayerStructureData;
 import in.fellaguy.StructureExplorer.PlayerStructureData.StructureInstance;
@@ -642,26 +637,14 @@ public class SECommand {
 
     private static int showHere(CommandContext<CommandSourceStack> cs) {
         ServerPlayer player = cs.getSource().getPlayer();
-        Registry<Structure> structureRegistry = cs.getSource().getServer().registryAccess()
-            .registryOrThrow(Registries.STRUCTURE);
-
-        ChunkPos chunkPos = new ChunkPos(player.blockPosition());
-        java.util.List<StructureStart> starts = player.serverLevel()
-            .structureManager()
-            .startsForStructure(chunkPos, s -> true);
-
-        boolean found = false;
-        for (StructureStart start : starts) {
-            if (!start.getBoundingBox().isInside(player.blockPosition())) continue;
-            ResourceLocation key = structureRegistry.getKey(start.getStructure());
-            if (key == null) continue;
-            found = true;
+        java.util.List<ResourceLocation> here = ExplorerGui.structuresAt(player);
+        for (ResourceLocation key : here) {
             // The GUI shows one structure at a time (the first one); chat lists them all
             if (ExplorerGui.tryOpen(cs.getSource(), GuiTarget.structure(key))) break;
             showStructureInfo(cs, key);
         }
 
-        if (!found) {
+        if (here.isEmpty()) {
             cs.getSource().sendSuccess(() -> Component.literal("You are not within a structure.").withStyle(ChatFormatting.GRAY), false);
         }
         return 1;

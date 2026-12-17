@@ -4,6 +4,7 @@ import in.fellaguy.StructureExplorer.PlayerStructureData;
 import in.fellaguy.StructureExplorer.network.ExplorerGui;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.ClientPrefs;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.Instances;
+import in.fellaguy.StructureExplorer.network.ExplorerPayloads.Location;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.OpenScreen;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.RequestInstances;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.RequestScreen;
@@ -116,6 +117,12 @@ public final class ExplorerNetworking {
         if (out.readableBytes() > MAX_PAYLOAD_BYTES) {
             out.release();
             return false;
+        }
+        // Older clients don't know this packet; only send it to clients that registered it
+        if (ServerPlayNetworking.canSend(player, Location.ID)) {
+            FriendlyByteBuf loc = PacketByteBufs.create();
+            new Location(ExplorerGui.structuresAt(player)).write(loc);
+            ServerPlayNetworking.send(player, Location.ID, loc);
         }
         ServerPlayNetworking.send(player, OpenScreen.ID, out);
         return true;

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import in.fellaguy.StructureExplorer.StructureExplorer;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.ClientPrefs;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.Instances;
+import in.fellaguy.StructureExplorer.network.ExplorerPayloads.Location;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.OpenScreen;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.RequestInstances;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.RequestScreen;
@@ -24,10 +25,17 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.List;
 import java.util.UUID;
 
 public class ExplorerClient implements ClientModInitializer {
     public static KeyMapping openKey;
+    // Structures the player was inside when the GUI data was last sent; null if the server doesn't report it
+    private static List<ResourceLocation> location;
+
+    public static List<ResourceLocation> location() {
+        return location;
+    }
 
     @Override
     public void onInitializeClient() {
@@ -43,6 +51,11 @@ public class ExplorerClient implements ClientModInitializer {
             client.execute(() -> ExplorerScreen.open(client, payload.snapshot(), payload.target()));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(Location.ID, (client, handler, buf, sender) -> {
+            Location payload = Location.read(buf);
+            client.execute(() -> location = payload.structures());
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(Instances.ID, (client, handler, buf, sender) -> {
             Instances payload = Instances.read(buf);
             client.execute(() -> {
@@ -52,7 +65,10 @@ public class ExplorerClient implements ClientModInitializer {
             });
         });
 
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> sendPrefs());
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            location = null;
+            sendPrefs();
+        });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openKey.consumeClick()) {
