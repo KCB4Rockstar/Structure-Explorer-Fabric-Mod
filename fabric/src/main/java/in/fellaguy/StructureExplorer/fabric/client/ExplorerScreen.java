@@ -21,6 +21,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
@@ -51,6 +52,7 @@ public class ExplorerScreen extends Screen {
     private static final int ROW_SELF = 0x2855FF55;
 
     private static final int ROW_H = 20;
+    private static final int BANNER_H = 16;
 
     // --- Navigation state ---
 
@@ -64,6 +66,7 @@ public class ExplorerScreen extends Screen {
         int filter;
         int sort;
         String namespace;       // null = all
+        boolean here;           // STRUCTURES: only the structures the player is currently inside
 
         View(Kind kind) {
             this.kind = kind;
@@ -97,7 +100,7 @@ public class ExplorerScreen extends Screen {
     private boolean rowsDirty = true;
     private Component emptyMessage = Component.empty();
 
-    private int left, right, top, bottom, headerTop, listTop, listBottom, footerY;
+    private int left, right, top, bottom, headerTop, listTop, listBottom, footerY, bannerTop;
     private EditBox searchBox;
     private Button prevButton, nextButton;
     private String status;
@@ -202,6 +205,7 @@ public class ExplorerScreen extends Screen {
     }
 
     private boolean isTabActive(Kind kind) {
+        if (view.here) return false;
         if (kind == Kind.DISCOVERIES) return view.kind == Kind.DISCOVERIES && data.viewer().equals(view.player);
         return view.kind == kind;
     }
@@ -281,7 +285,9 @@ public class ExplorerScreen extends Screen {
         headerTop = y2 + 24;
         listTop = headerTop + headerHeight();
         footerY = bottom - 20;
-        listBottom = footerY - 4;
+        // Location banner sits between the list and the footer (only if the server reports the location)
+        bannerTop = footerY - 4 - BANNER_H;
+        listBottom = hasBanner() ? bannerTop - 4 : footerY - 4;
 
         // Footer
         prevButton = addRenderableWidget(Button.builder(Component.literal("<"), b -> changePage(-1))
@@ -310,6 +316,7 @@ public class ExplorerScreen extends Screen {
 
     private List<Cycle> controls() {
         List<Cycle> list = new ArrayList<>();
+        if (view.here) return list;
         switch (view.kind) {
             case DISCOVERIES -> {
                 list.add(new Cycle("Show", new String[]{"Found", "Missing", "All"}, () -> view.filter, i -> view.filter = i, false));
@@ -388,6 +395,7 @@ public class ExplorerScreen extends Screen {
         g.fill(left, headerTop - 2, right, listTop - 4, 0x80000000);
         renderHeader(g, mouseX, mouseY);
         renderList(g, mouseX, mouseY);
+        renderBanner(g, mouseX, mouseY);
 
         // Footer text
         String pageText = "Page " + (view.page + 1) + "/" + pageCount();
@@ -447,6 +455,10 @@ public class ExplorerScreen extends Screen {
                 g.drawString(font, data.players.size() + " known players, " + online + " online", x, y + 3, GREY);
             }
             case STRUCTURES -> {
+                if (view.here) {
+                    g.drawString(font, "Structures you are currently within", x, y + 3, GREY);
+                    return;
+                }
                 int claimed = 0;
                 for (int i = 0; i < data.structures.size(); i++) {
                     if (data.structures.get(i).inRegistry() && !data.discoverers.get(i).isEmpty()) claimed++;
@@ -547,6 +559,76 @@ public class ExplorerScreen extends Screen {
         }
     }
 
+    // --- Location banner ---
+
+    private boolean hasBanner() {
+        return ExplorerClient.location() != null;
+    }
+
+    private boolean overBanner(double mx, double my) {
+        return hasBanner() && mx >= left && mx < right && my >= bannerTop && my < bannerTop + BANNER_H;
+    }
+
+    private Component structureName(Identifier id) {
+        int idx = data.structureIndex.getOrDefault(id, -1);
+        return idx >= 0 ? data.structures.get(idx).name() : Component.literal(id.toString());
+    }
+
+    private void renderBanner(GuiGraphics g, int mouseX, int mouseY) {
+        List<Identifier> here = ExplorerClient.location();
+        if (here == null) return;
+        boolean clickable = !here.isEmpty();
+        boolean hovered = clickable && overBanner(mouseX, mouseY);
+        g.fill(left, bannerTop, right, bannerTop + BANNER_H, PANEL);
+        if (hovered) g.fill(left, bannerTop, right, bannerTop + BANNER_H, ROW_HOVER);
+        g.renderOutline(left, bannerTop, right - left, BANNER_H, 0xFF3A3A3A);
+
+        int x = left + 6;
+        int ty = bannerTop + 4;
+        if (!clickable) {
+            g.drawString(font, "You are not within a structure", x, ty, GREY);
+            return;
+        }
+
+        String hint = here.size() == 1 ? "View >" : "Choose >";
+        int hintX = right - 6 - font.width(hint);
+        g.drawString(font, hint, hintX, ty, hovered ? WHITE : YELLOW);
+
+        MutableComponent text = Component.literal(here.size() == 1 ? "You are in: " : "You are in " + here.size() + " structures: ")
+            .withColor(GREY);
+        for (int i = 0; i < here.size(); i++) {
+            if (i > 0) text.append(Component.literal(", ").withColor(GREY));
+            text.append(structureName(here.get(i)));
+        }
+        g.drawString(font, fit(text, hintX - x - 8), x, ty, WHITE);
+
+        if (hovered) {
+            List<Component> tip = new ArrayList<>();
+            if (here.size() == 1) {
+                tip.add(Component.literal("Click to view this structure").withColor(YELLOW));
+            } else {
+                for (Identifier id : here) tip.add(structureName(id));
+                tip.add(Component.literal("Click to choose one").withColor(YELLOW));
+            }
+            g.setComponentTooltipForNextFrame(font, tip, mouseX, mouseY);
+        }
+    }
+
+    private void clickBanner() {
+        List<Identifier> here = ExplorerClient.location();
+        if (here == null || here.isEmpty()) return;
+        if (here.size() == 1) {
+            View v = new View(Kind.STRUCTURE);
+            v.structure = here.get(0);
+            v.player = data.viewer();
+            navigate(v);
+        } else {
+            View v = new View(Kind.STRUCTURES);
+            v.here = true;
+            navigate(v);
+        }
+    }
+
     private void bar(GuiGraphics g, int x, int y, int w, int h, float fraction, int color) {
         if (w <= 2) return;
         g.fill(x, y, x + w, y + h, 0xFF000000);
@@ -564,7 +646,10 @@ public class ExplorerScreen extends Screen {
         switch (view.kind) {
             case DISCOVERIES -> buildDiscoveryRows(list, q);
             case PLAYERS -> buildPlayerRows(list, q);
-            case STRUCTURES -> buildStructureRows(list, q);
+            case STRUCTURES -> {
+                if (view.here) buildHereRows(list, q);
+                else buildStructureRows(list, q);
+            }
             case LEADERBOARD -> buildLeaderboardRows(list, q);
             case RECENT -> buildRecentRows(list, q);
             case STRUCTURE -> {
@@ -762,6 +847,18 @@ public class ExplorerScreen extends Screen {
         idx.sort(cmp.thenComparing(byName()));
         for (int i : idx) list.add(structureRow(i));
         emptyMessage = Component.literal("No matches.");
+    }
+
+    // Structures the player is currently inside (from the location banner)
+    private void buildHereRows(List<Row> list, String q) {
+        List<Identifier> here = ExplorerClient.location();
+        emptyMessage = Component.literal("You are not within a structure.");
+        if (here == null) return;
+        for (Identifier id : here) {
+            int idx = data.structureIndex.getOrDefault(id, -1);
+            if (idx >= 0 && matches(idx, q)) list.add(structureRow(idx));
+        }
+        if (!here.isEmpty()) emptyMessage = Component.literal("No matches.");
     }
 
     private Row structureRow(int idx) {
@@ -1108,6 +1205,12 @@ public class ExplorerScreen extends Screen {
             return true;
         }
         if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
+
+        if (overBanner(event.x(), event.y()) && !ExplorerClient.location().isEmpty()) {
+            playClick();
+            clickBanner();
+            return true;
+        }
 
         int x = left + 2;
         int w = right - left - 4;
