@@ -223,12 +223,14 @@ public class ExplorerScreen extends Screen {
         Kind[] tabs = {Kind.DISCOVERIES, Kind.PLAYERS, Kind.STRUCTURES, Kind.LEADERBOARD, Kind.RECENT};
         String[] longLabels = {"My Discoveries", "Players", "Structures", "Leaderboard", "Recent"};
         String[] shortLabels = {"Mine", "Players", "All", "Top", "Recent"};
-        int tabW = (panelW - 2 * (tabs.length - 1)) / tabs.length;
         for (int i = 0; i < tabs.length; i++) {
             Kind kind = tabs[i];
+            // Spread the leftover pixels so the last tab ends flush with the right edge
+            int tabX = left + i * (panelW + 2) / tabs.length;
+            int tabW = left + (i + 1) * (panelW + 2) / tabs.length - 2 - tabX;
             String label = font.width(longLabels[i]) + 8 <= tabW ? longLabels[i] : shortLabels[i];
             Button b = Button.builder(Component.literal(label), btn -> openTab(kind))
-                .bounds(left + i * (tabW + 2), top, tabW, 20).build();
+                .bounds(tabX, top, tabW, 20).build();
             b.active = !isTabActive(kind);
             addRenderableWidget(b);
         }
