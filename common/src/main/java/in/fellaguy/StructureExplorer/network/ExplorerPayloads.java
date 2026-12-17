@@ -68,6 +68,26 @@ public final class ExplorerPayloads {
         }
     }
 
+    // S2C: structures the player is currently inside (same check as /explorer here), sent before each snapshot
+    public record Location(List<Identifier> structures) implements CustomPacketPayload {
+        public static final Type<Location> TYPE = payloadType("location");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Location> CODEC =
+            StreamCodec.ofMember((p, buf) -> {
+                buf.writeVarInt(p.structures.size());
+                for (Identifier s : p.structures) buf.writeIdentifier(s);
+            }, buf -> {
+                int n = buf.readVarInt();
+                List<Identifier> list = new ArrayList<>(n);
+                for (int i = 0; i < n; i++) list.add(buf.readIdentifier());
+                return new Location(list);
+            });
+
+        @Override
+        public Type<Location> type() {
+            return TYPE;
+        }
+    }
+
     // C2S: client asks for a snapshot (keybind, refresh button)
     public record RequestScreen(GuiTarget target) implements CustomPacketPayload {
         public static final Type<RequestScreen> TYPE = payloadType("request_screen");

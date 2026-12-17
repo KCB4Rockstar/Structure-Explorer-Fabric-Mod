@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import in.fellaguy.StructureExplorer.StructureExplorer;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.ClientPrefs;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.Instances;
+import in.fellaguy.StructureExplorer.network.ExplorerPayloads.Location;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.OpenScreen;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.RequestInstances;
 import in.fellaguy.StructureExplorer.network.ExplorerPayloads.RequestScreen;
@@ -21,10 +22,17 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 
+import java.util.List;
 import java.util.UUID;
 
 public class ExplorerClient implements ClientModInitializer {
     public static KeyMapping openKey;
+    // Structures the player was inside when the GUI data was last sent; null if the server doesn't report it
+    private static List<Identifier> location;
+
+    public static List<Identifier> location() {
+        return location;
+    }
 
     @Override
     public void onInitializeClient() {
@@ -38,13 +46,18 @@ public class ExplorerClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(OpenScreen.TYPE, (payload, context) ->
             ExplorerScreen.open(context.client(), payload.snapshot(), payload.target()));
 
+        ClientPlayNetworking.registerGlobalReceiver(Location.TYPE, (payload, context) -> location = payload.structures());
+
         ClientPlayNetworking.registerGlobalReceiver(Instances.TYPE, (payload, context) -> {
             if (context.client().gui.screen() instanceof ExplorerScreen screen) {
                 screen.acceptInstances(payload);
             }
         });
 
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> sendPrefs());
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            location = null;
+            sendPrefs();
+        });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openKey.consumeClick()) {
